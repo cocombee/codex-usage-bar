@@ -33,7 +33,7 @@ The two tracks share spare space equally, with matching gaps between readings. E
 
 - **Weekly and 5-hour** show the percentage remaining and time to reset. Only a reported 300-minute window gets a 5-hour pill. A zero balance still counts.
 - **Context** shows the percentage used in the current chat. Without a 5-hour window, it takes the second pill and its track fills as the conversation grows.
-- **Speed** estimates output tokens per second during the current turn. It clears when the chat goes idle.
+- **Speed** estimates output tokens per second during the current turn. It appears after a fresh token report and clears when the chat goes idle. On macOS, the active chat’s usage reports provide a fallback if the renderer misses notifications.
 - Missing readings show `—`. The two tracks share available space equally. Narrow layouts shorten labels, switch to rings, then hide speed and any trailing Context pill.
 
 The macOS row leaves Files changed and Goal in their native positions. The older Windows preview keeps its original Weekly, Files changed, Speed and Context layout.

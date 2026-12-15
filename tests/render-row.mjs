@@ -135,6 +135,22 @@ try {
     if (!weeklyOnly) assert.deepEqual(sizes,['0','1','2','3','4','5','6']);
     console.log(url.search, '316 widths and font combinations passed');
   }
+  url.search = 'snapshots';
+  await page.goto(url.href);
+  const pill = page.locator('.cu-row .speed');
+  await pill.waitFor();
+  const snapshot = (active, total) => page.evaluate(async ([active,total]) => {
+    window.updateSnapshot({active,turnId:'a',usage:{total:{outputTokens:total},last:{outputTokens:90}}});
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  }, [active,total]);
+  await snapshot(true,100);
+  assert.match(await pill.innerText(), /—/);
+  await page.waitForTimeout(500);
+  await snapshot(true,190);
+  assert.match(await pill.innerText(), /~[1-9]\d*/);
+  await snapshot(false,190);
+  assert.match(await pill.innerText(), /—/);
+  console.log('Composer-only token speed appears and clears on idle');
 } finally {
   await browser.close();
 }

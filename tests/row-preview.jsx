@@ -15,6 +15,15 @@ observeMetric('local','thread/tokenUsage/updated',{
 },10000);
 
 if (new URLSearchParams(location.search).has('weekly-only')) delete entries[0].snapshot.primary;
+function PreviewRow() {
+  const [snapshot, setSnapshot] = React.useState({active:false, turnId:'previous'});
+  if (new URLSearchParams(location.search).has('snapshots')) {
+    window.updateSnapshot = setSnapshot;
+    return <Row hostId="local" conversationId="snapshot" entries={entries} {...snapshot}/>;
+  }
+  return <Row hostId="local" conversationId="demo" entries={entries}
+              usage={{last:{totalTokens:33},modelContextWindow:100}} />;
+}
 createRoot(document.querySelector('main')).render(
   <>
   <style>{`
@@ -27,8 +36,7 @@ createRoot(document.querySelector('main')).render(
       backdrop-filter:var(--composer-layout-surface-backdrop-filter,none);
     }
   `}</style>
-  <Row hostId="local" conversationId="demo" entries={entries}
-       usage={{last:{totalTokens:33},modelContextWindow:100}} />
+  <PreviewRow />
   <div data-composer-surface-variant="default" style={{
     marginTop:8, border:'1px solid var(--color-border,#414141)', borderRadius:24,
     padding:'15px 18px', height:74, color:'#999'

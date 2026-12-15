@@ -16,11 +16,14 @@ export function readSpeed(host,thread){
 }
 function resetSegment(state,now){state.started=now;state.paused=0;state.blockedAt=state.tools.size?now:null;}
 function elapsed(state,now){return state.started==null?null:Math.max(0,now-state.started-state.paused-(state.blockedAt==null?0:now-state.blockedAt))/1000;}
+function weightedSpeed(samples){
+  const seconds=samples.reduce((sum,sample)=>sum+sample.seconds,0);
+  const output=samples.reduce((sum,sample)=>sum+sample.output,0);
+  const rate=seconds>0?output/seconds:null;
+  return rate!=null&&rate>0&&rate<1e6?Math.round(rate):null;
+}
 function publish(host,thread,state){
-  const seconds=state.samples.reduce((sum,sample)=>sum+sample.seconds,0);
-  const output=state.samples.reduce((sum,sample)=>sum+sample.output,0);
-  const rate=state.active&&state.hasTurnSample&&seconds>0?output/seconds:null;
-  const next=rate!=null&&rate>0&&rate<1e6?Math.round(rate):null;
+  const next=state.active&&state.hasTurnSample?weightedSpeed(state.samples):null;
   if(next!==state.speed){state.speed=next;emit(host,thread);}
 }
 export function observeMetric(host,method,params,now=performance.now()){
@@ -69,4 +72,33 @@ export function observeMetric(host,method,params,now=performance.now()){
     state.samples.push({output:last,seconds});state.samples=state.samples.slice(-10);state.hasTurnSample=true;
   }
   resetSegment(state,state.active?now:null);publish(host,thread,state);
+}
+
+// Some macOS sessions deliver usage through the composer store alone.
+// Keep this clock local to one mounted chat. Intervals include any tool waits
+// the renderer could not observe. Never count a cached value as new output.
+export function createSnapshotSpeed(){
+  let turn=null, started=null, total=null, samples=[], wasIdle=false;
+  return (active,turnId,count,last,now=performance.now())=>{
+    if(!active || !turnId){
+      wasIdle=active===false;
+      turn=null;started=null;total=null;samples=[];
+      return null;
+    }
+    if(turn!==turnId){
+      turn=turnId;
+      started=wasIdle?now:null;
+      total=validCount(count)?count:null;
+      wasIdle=false;samples=[];
+      return null;
+    }
+    if(!validCount(count)||total===count)return weightedSpeed(samples);
+    const previous=total, seconds=started==null?0:(now-started)/1000;
+    total=count;started=now;
+    if(previous!=null && count<previous){samples=[];return null;}
+    if(seconds>=.25 && validCount(last) && last>0 && last<=count){
+      samples.push({output:last,seconds});samples=samples.slice(-10);
+    }
+    return weightedSpeed(samples);
+  };
 }

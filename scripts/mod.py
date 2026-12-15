@@ -167,9 +167,12 @@ let __cuBar;
 function __cuHost({conversationId,hostId}){
   const limits=L.y(tc.Q);
   const usage=L._(C.$v,conversationId);
+  const threadHost=L._(C.u,conversationId)??hostId;
+  const active=L._(C.H,conversationId);
+  const turnId=L._(C.jE,conversationId);
   const entries=oZ.m(limits).filter(entry=>entry.limitName==null);
   __cuBar??=__cuCreateBar(p);
-  return o.jsx(__cuBar,{conversationId,hostId,usage,entries});
+  return o.jsx(__cuBar,{conversationId,hostId:threadHost,usage,entries,active,turnId});
 }
 ''' + anchor, 'macOS composer factory')
     anchor = '(r3.K,{...y,children:[l,C,h,g,f,k.pausedQueueDialog,v,b]})'

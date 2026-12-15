@@ -1,5 +1,5 @@
 import {weeklyWindow, hasFiveHourWindow, fiveHourWindow, contextPercent, percentText, remainingPercent, quotaTone, resetText} from './metrics.mjs';
-import {readSpeed, subscribeSpeed} from './speed.mjs';
+import {createSnapshotSpeed, readSpeed, subscribeSpeed} from './speed.mjs';
 
 const styles = `
 .cu-placement {
@@ -149,11 +149,18 @@ export function createBar(React) {
       h('span', {className:'meter', style:{'--left':(percent ?? 0) + '%'}, 'aria-hidden':true}),
       h('span', {className:'figure'}, percentText(percent)), isContext ? null : label('long', long), isContext ? null : label('brief', brief));
   }
-  return function UsageRow({hostId, conversationId, usage, entries}) {
+  return function UsageRow({hostId, conversationId, usage, entries, active, turnId}) {
     const ref = React.useRef(null);
     const [, tick] = React.useState(0);
     const subscribe = React.useCallback(fn => subscribeSpeed(hostId, conversationId, fn), [hostId, conversationId]);
-    const speed = React.useSyncExternalStore(subscribe, () => readSpeed(hostId, conversationId));
+    const observed = React.useSyncExternalStore(subscribe, () => readSpeed(hostId, conversationId));
+    const measure = React.useMemo(() => createSnapshotSpeed(), [hostId, conversationId]);
+    const [estimate, setEstimate] = React.useState(null);
+    const total = usage?.total?.outputTokens, last = usage?.last?.outputTokens;
+    React.useLayoutEffect(() => {
+      setEstimate(measure(active, turnId, total, last));
+    }, [measure, active, turnId, total, last]);
+    const speed = active === false ? null : observed ?? estimate;
     const now = Date.now();
     const week = quotaReading(weeklyWindow(entries), now);
     const hasHours = hasFiveHourWindow(entries);

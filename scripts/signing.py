@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Narrow local-signing policy, with no credentials or vendor impersonation."""
 import copy
+import hashlib
+import json
 import plistlib
 from pathlib import Path
 import re
@@ -122,14 +124,60 @@ def metadata(target):
             'team': team.group(1), 'adhoc': 'Signature=adhoc' in result.stderr}
 
 
-def verify(app, expected=None):
+def development_identity():
+    """Resolve the sole valid Apple Development identity without exporting keys."""
+    listing = subprocess.run(['/usr/bin/security', 'find-identity', '-v', '-p', 'codesigning'],
+                             capture_output=True, text=True, check=True, timeout=30).stdout
+    matches = set(re.findall(r'^\s*\d+\) ([0-9A-Fa-f]{40}) "Apple Development:', listing, re.M))
+    require(len(matches) == 1, 'Expected exactly one valid Apple Development signing identity')
+    return matches.pop().upper()
+
+
+def designated_requirement(target):
+    details = subprocess.run(['/usr/bin/codesign', '-d', '-r-', str(target)], capture_output=True,
+                             text=True, check=True, timeout=30)
+    lines = [line.split('=> ', 1)[1] for line in (details.stdout + '\n' + details.stderr).splitlines()
+             if line.startswith('designated => ')]
+    require(len(lines) == 1 and 'identifier ' in lines[0] and 'cdhash ' not in lines[0],
+            'Missing stable designated requirement')
+    return lines[0]
+
+
+PROFILE = Path(__file__).resolve().parents[1] / 'local-signing.json'
+
+
+def signing_profile(identity):
+    """A checkout can pin its local certificate and requirements across builds."""
+    if not PROFILE.exists():
+        return identity, None
+    profile = json.loads(PROFILE.read_text())
+    current = development_identity()
+    require(identity in (None, current) and profile['signer'] == hashlib.sha256(current.encode()).hexdigest(),
+            'Pinned development identity unavailable or changed')
+    requirements = profile['requirements']
+    require(isinstance(requirements, list) and len(requirements) == 10, 'Invalid local signing profile')
+    return current, requirements
+
+
+def verify(app, expected=None, *, identity=None):
+    identity, pinned = signing_profile(identity)
+    requirements = []
+    if identity is not None:
+        require(re.fullmatch('[A-F0-9]{40}', identity), 'Invalid signing fingerprint')
     app = Path(app).resolve(strict=True)
     framework_binary = (app / FRAMEWORK / 'Versions/Current/Codex Framework').resolve(strict=True)
     observed = {}
     for target in targets(app):
         key = str(target.relative_to(app)) if target != app else '.'
         row = metadata(target)
-        require(row['adhoc'] and row['team'] == 'not set', 'Expected local/ad-hoc signing identity: ' + key)
+        if identity is None:
+            require(row['adhoc'] and row['team'] == 'not set', 'Expected local/ad-hoc signing identity: ' + key)
+        else:
+            require(not row['adhoc'] and row['team'] not in ('not set', ''), 'Missing signing team: ' + key)
+            subprocess.run(['/usr/bin/codesign', '--verify', '--strict',
+                            f'-R=anchor apple generic and certificate leaf = H"{identity}"', str(target)],
+                           check=True, capture_output=True, timeout=120)
+            requirements.append(hashlib.sha256(designated_requirement(target).encode()).hexdigest())
         require(row['flags'] & 0x10000, 'Hardened Runtime missing: ' + key)
         assert_local_entitlements(row['entitlements'])
         if row['entitlements'].get(LIBRARY_LOADING_KEY):
@@ -143,6 +191,7 @@ def verify(app, expected=None):
             else:
                 raise ValueError('Verified local framework loader lacks its scoped loading exception: ' + key)
         observed[key] = row['entitlements']
+    require(pinned is None or requirements == pinned, 'Local designated requirements changed')
     require(expected is None or observed == expected, 'Expected entitlements changed')
     subprocess.run(['/usr/bin/codesign', '--verify', '--deep', '--strict', str(app)],
                    check=True, capture_output=True,timeout=120)
@@ -175,7 +224,10 @@ def verify_source(app, expected=None, kind='local'):
     return observed
 
 
-def sign(app):
+def sign(app, *, identity=None):
+    identity, _ = signing_profile(identity)
+    if identity is not None:
+        require(identity == development_identity(), 'Local development signing identity changed')
     # The copy comes from the already repaired working app, preserving all
     # supported capabilities. Only verified Codex Framework hosts get the
     # existing user-approved library-loading exception.
@@ -204,7 +256,7 @@ def sign(app):
             expected[key] = safe
             entitlements = Path(directory) / f'{index}.plist'
             entitlements.write_bytes(plistlib.dumps(safe))
-            subprocess.run(['/usr/bin/codesign', '--force', '--sign', '-', '--options', 'runtime',
+            subprocess.run(['/usr/bin/codesign', '--force', '--sign', identity or '-', '--options', 'runtime',
                             '--timestamp=none', '--preserve-metadata=identifier', '--entitlements',
                             str(entitlements), str(target)], check=True, capture_output=True,timeout=120)
-    return verify(app, expected)
+    return verify(app, expected, identity=identity)

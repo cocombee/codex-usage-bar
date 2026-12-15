@@ -130,3 +130,26 @@ test('idle thread status clears speed but active status cannot invent turn timin
   assert.deepEqual(values,[null,100]);
   stop();
 });
+
+import {createSnapshotSpeed} from '../src/speed.mjs';
+test('composer-only usage measures new output, ignores repeats and clears on idle',()=>{
+  const measure=createSnapshotSpeed();
+  assert.equal(measure(false,'old',200,100,0),null);
+  assert.equal(measure(true,'a',200,100,1000),null);
+  assert.equal(measure(true,'a',200,100,1800),null);
+  assert.equal(measure(true,'a',300,100,3000),50);
+  assert.equal(measure(true,'a',300,100,4000),50);
+  assert.equal(measure(true,'a',400,100,6000),40);
+  assert.equal(measure(true,'a',10,10,7000),null);
+  assert.equal(measure(true,'a',110,100,8000),100);
+  assert.equal(measure(false,'a',110,100,8200),null);
+  assert.equal(measure(false,'a',120,10,8400),null);
+  assert.equal(measure(true,'b',120,10,9000),null);
+});
+test('attaching mid-turn requires a fresh interval and cannot carry speed into a new turn',()=>{
+  const measure=createSnapshotSpeed();
+  assert.equal(measure(true,'a',20,10,10),null);
+  assert.equal(measure(true,'a',120,100,1010),null);
+  assert.equal(measure(true,'a',200,80,2010),80);
+  assert.equal(measure(true,'b',200,80,3010),null);
+});
