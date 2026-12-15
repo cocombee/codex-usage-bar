@@ -27,6 +27,8 @@ try {
           await frame();
           await frame();
           const size = Number(row.dataset.size);
+          if (!weeklyOnly && font === 14 && width === 360 && size !== 4)
+            throw Error('The three-pill example must retain both tracks');
           const visible = selector => !!row.querySelector(selector)?.offsetWidth;
           const units = ['token/s','tok/s','tok/s','t/s'];
           const speed = row.querySelector('.speed');
@@ -66,7 +68,7 @@ try {
           for (const meter of row.querySelectorAll('.meter')) {
             const rect = meter.getBoundingClientRect();
             const fill = getComputedStyle(meter, '::before');
-            if (size < 3) {
+            if (size < 5) {
               if (Math.abs(rect.height-3) > 0.02 || fill.borderRadius !== '99px' ||
                   Math.abs(parseFloat(fill.height)-rect.height) > 0.02)
                 throw Error('Track thickness or end rounding changed');

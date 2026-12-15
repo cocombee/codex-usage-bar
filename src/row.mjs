@@ -17,10 +17,6 @@ const styles = `
 .cu-row:not([data-size="0"]) {gap:5px}
 .cu-row:not([data-size="0"])>span {gap:6px}
 .cu-row .quota {flex:1 0 auto}
-/* In ring layouts each visible internal gap gets one share of spare width.
-   Quotas and speed have two gaps each, trailing Context has one. */
-.cu-row:is([data-size="3"],[data-size="4"]) :is(.quota,.speed) {flex-grow:2}
-.cu-row:is([data-size="3"],[data-size="4"]) .context {flex-grow:1}
 .cu-row .muted {color:var(--color-text-secondary,currentColor)}
 .cu-row .warning {--tone:var(--color-chart-yellow,#c79719)}
 .cu-row .low {--tone:var(--color-chart-red,#e55757)}
@@ -34,10 +30,10 @@ const styles = `
 .cu-row:not([data-size="0"]) .short {display:inline}
 .cu-row:not([data-size="0"],[data-size="1"]) .long {display:none}
 .cu-row[data-size="2"] .brief {display:inline}
-.cu-row:is([data-size="3"],[data-size="4"],[data-size="5"],[data-size="6"]) .meter {
+.cu-row:is([data-size="5"],[data-size="6"]) .meter {
   flex:none; width:13px; height:13px; background:conic-gradient(var(--tone,currentColor) var(--left),
   color-mix(in srgb,currentColor 10%,transparent) 0); mask:radial-gradient(circle,transparent 4.25px,black 4.75px)}
-.cu-row:is([data-size="3"],[data-size="4"],[data-size="5"],[data-size="6"]) .meter::before {content:none}
+.cu-row:is([data-size="5"],[data-size="6"]) .meter::before {content:none}
 .cu-row[data-size="6"] {font-size:min(var(--codex-chat-font-size,14px),12px);gap:3px}
 .cu-row[data-size="6"]>span {gap:3px}
 .cu-row[data-size="3"] .tiny {display:inline}
@@ -64,6 +60,8 @@ function fit(row) {
   const width = row.clientWidth;
   for (let size = 0; size < minWidths.length; size++) {
     if (width < minWidths[size]) continue;
+    // Without trailing Context, S and XS have the same two readings.
+    // Prefer S's tracks until they no longer fit, then switch both to rings.
     row.dataset.size = size;
     if (row.scrollWidth <= width) break;
   }

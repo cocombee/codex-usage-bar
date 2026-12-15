@@ -14,9 +14,9 @@ A compact row of rounded pills above the Codex composer. On macOS the second pil
 
 ![Seven widths, from full labels to two rings and percentages](assets/sizes.png)
 
-The macOS row follows the [Claude Usage Bar](https://github.com/cocombee/claude-usage-bar) order. Labels shorten first, countdowns shorten next, then rings replace tracks and countdowns disappear. Speed drops away before trailing Context. The last step hides the two remaining labels. Both percentages always stay visible, including Context when it occupies the second pill.
+The macOS row follows the [Claude Usage Bar](https://github.com/cocombee/claude-usage-bar) order. Labels shorten first, countdowns shorten next, then countdowns disappear. Speed drops away while both tracks stay visible. Only the last two sizes use rings. The first drops trailing Context and the last hides the two remaining labels. Both percentages always stay visible, including Context when it occupies the second pill.
 
-Each visible gap inside the pills gets an equal share of spare space in ring layouts. Every pill keeps 6 px of padding above and below and 12 px on both sides at all seven sizes. Horizontal tracks stay 3 px thick across font sizes. Compact rings measure 13 px across with a 2 px stroke. All previews use sample readings.
+The two tracks share spare space equally, with matching gaps between readings. Every pill keeps 6 px of padding above and below and 12 px on both sides at all seven sizes. Horizontal tracks stay 3 px thick across font sizes. Compact rings measure 13 px across with a 2 px stroke. All previews use sample readings.
 
 [macOS setup](#macos) · [Windows preview](#windows-preview) · [Documentation](#documentation) · [Contributing](CONTRIBUTING.md)
 
