@@ -17,13 +17,11 @@ import signing
 
 ROOT = Path(__file__).resolve().parents[1]
 APP = Path('/Applications/ChatGPT.app')
-VERSION = '26.1007.30912'
-BASELINE = '75e397e2280dde93b70a85aa926f4282c728eacc84dfeb15ba7fb6ddd84628af'
-PRIMARY = 'webview/assets/app-primary-6f60e9ac4103.js'
-SHARED = 'webview/assets/app-shared-8bd9d0399038.js'
-TURN = 'webview/assets/local-conversation-turn-632904a8790c.js'
-INITIAL = 'webview/assets/app-initial-6350d04672d0.js'
-ASAR = Path('Contents/Resources/app.asar')
+VERSION = '26.1212.32238'
+BASELINE = '235a93bc547bab5673e3a369c3ddf5c8d88f3e2315e4e980a76c7419edcd8eae'
+PRIMARY = 'webview/assets/async/76875.6671f84ec3.js'
+SHARED = 'webview/assets/async/785732.dc176e03e0.js'
+ASAR = Path('Contents/Resources/webview.asar')
 PLIST = Path('Contents/Info.plist')
 SAFE = ROOT / 'Safe Build' / 'ChatGPT.app'
 NEW = ROOT / 'New Build' / 'ChatGPT.app'
@@ -155,50 +153,37 @@ def unique_replace(source, anchor, replacement, label):
 
 
 def patch_sources(archive):
-    primary, shared, turn, initial = (archive.read(path).decode('utf-8') for path in (PRIMARY, SHARED, TURN, INITIAL))
-    primary = unique_replace(primary, 'ke=(0,LR.jsxs)(uR.Item,{children:[ue,Oe]})',
-                            'ke=(0,LR.jsxs)(uR.Item,{"data-cu-native-goal":true,children:[ue,Oe]})', 'macOS Goal marker')
+    primary, shared = (archive.read(path).decode('utf-8') for path in (PRIMARY, SHARED))
     anchor = 'onNotification(e,t,n=null,r,i=Date.now()){'
     shared = unique_replace(shared, anchor, anchor + 'try{__cuObserve(this.hostId,e,t)}catch{}', 'macOS notification observer')
-    shared = 'import{observeMetric as __cuObserve}from"./codex-usage-speed.mjs";\n' + shared
-    anchor = 'className:Sg(`flex w-full flex-col gap-2`,Pe&&`relative`),onPaste:Li?wl:void 0'
-    primary = unique_replace(primary, anchor, '"data-cu-composer-stack":true,' + anchor, 'macOS composer stack')
-    anchor = '(0,QX.jsx)(Vm,{initial:!1,children:Gl&&o==null?'
-    primary = unique_replace(primary, anchor,
-        'At!==`cloud`?(0,QX.jsx)(__cuHost,{conversationId:Ye,hostId:ct.hostId,rateLimit:Jt}):null,' + anchor,
-        'macOS usage placement')
-    primary = ('import{useNativeLayout as __cuLayout}from"./codex-usage-native-layout.mjs";\n'
-               'import{createBar as __cuCreateBar}from"./codex-usage-bar.mjs";\n' + primary + '''
+    shared = 'import{observeMetric as __cuObserve}from"../codex-usage-speed.mjs";\n' + shared
+
+    # Keep inside ComposerContent's Rspack factory. The workspace memo already
+    # depends on y (drop area with conversationId and hostId). Subscribe in a
+    # separate child so account and context changes bypass that memo.
+    anchor = 'function c_(e){'
+    primary = unique_replace(primary, anchor, '''
 let __cuBar;
-function __cuHost({conversationId,hostId,rateLimit}){
-  __cuBar??=__cuCreateBar(Z(),K());
-  const placementRef=Z().useRef(null);
-  __cuLayout(Z(),placementRef);
-  const usage=Q(ns,conversationId);
-  const core=Rye(rateLimit).filter(entry=>entry.limitName==null);
-  return K().jsx(`div`,{ref:placementRef,"data-cu-placement":true,children:K().jsx(__cuBar,{conversationId,hostId,usage,entries:core})});
+function __cuHost({conversationId,hostId}){
+  const limits=L.y(tc.Q);
+  const usage=L._(C.$v,conversationId);
+  const entries=oZ.m(limits).filter(entry=>entry.limitName==null);
+  __cuBar??=__cuCreateBar(p);
+  return o.jsx(__cuBar,{conversationId,hostId,usage,entries});
 }
-''')
-    start = turn.index('function Go(e){')
-    end = turn.index('var Ko,qo,Jo,Yo,Xo,Zo;', start)
-    turn = unique_replace(turn, turn[start:end], '''function Go(e){
-      return __cuFixed(e,{React:__cuLoadReact(),jsx:Jo,DOM:qo,anchor:dr,
-        useSelector:V,diffAtom:yn,cwdAtom:Ae,extraAtom:Gr,summarize:diff=>io(Kn(diff)),
-        Diff:Ma,Motion:Qe,Presence:Lt,Todo:ha,Layout:oo,fade:Xo,layout:Zo,delay:Yo});
-    }
-    ''', 'macOS native fixed-content composition')
-    turn = ('import{PCn as __cuLoadReact}from"./app-shared-8bd9d0399038.js";\n'
-            'import{renderNativeFixed as __cuFixed}from"./codex-usage-native-fixed.mjs";\n' + turn)
-    anchor = '(Kl.div,{"aria-hidden":u,className:f,inert:p,initial:m,animate:h,exit:g,transition:_,children:b})'
-    initial = unique_replace(initial, anchor, anchor.replace('{"aria-hidden":u', '{"data-cu-native-utility":true,"aria-hidden":u'), 'macOS utility marker')
+''' + anchor, 'macOS composer factory')
+    anchor = '(r3.K,{...y,children:[l,C,h,g,f,k.pausedQueueDialog,v,b]})'
+    primary = unique_replace(primary, anchor, anchor.replace('[l,C,h,',
+        '[l,C,(0,o.jsx)(__cuHost,{conversationId:y.conversationId,hostId:y.hostId}),h,'),
+        'macOS composer placement')
+    primary = 'import{createBar as __cuCreateBar}from"../codex-usage-row.mjs";\n' + primary
     modules = {}
-    for name in ['bar', 'metrics', 'speed', 'diff-slot', 'native-fixed', 'native-layout', 'responsive']:
+    for name in ['row', 'metrics', 'speed']:
         source = (ROOT / 'src' / (name + '.mjs')).read_text(encoding='utf-8')
-        for dependency in ['metrics', 'speed', 'diff-slot', 'responsive']:
+        for dependency in ['metrics', 'speed']:
             source = source.replace("'./" + dependency + ".mjs'", "'./codex-usage-" + dependency + ".mjs'")
         modules['webview/assets/codex-usage-' + name + '.mjs'] = source.encode('utf-8')
-    return {PRIMARY: primary.encode('utf-8'), SHARED: shared.encode('utf-8'),
-            TURN: turn.encode('utf-8'), INITIAL: initial.encode('utf-8'), **modules}
+    return {PRIMARY: primary.encode(), SHARED: shared.encode(), **modules}
 
 
 def app_version(app):
@@ -405,7 +390,7 @@ def build(replace_candidate=False):
     signing.verify_source(NEW, working_entitlements, source_kind)
     header_hash = Archive(SAFE / ASAR).write(NEW / ASAR, replacements)
     info = plistlib.loads((NEW / PLIST).read_bytes())
-    info['ElectronAsarIntegrity']['Resources/app.asar']['hash'] = header_hash
+    info['ElectronAsarIntegrity'][ASAR.relative_to('Contents').as_posix()]['hash'] = header_hash
     (NEW / PLIST).write_bytes(plistlib.dumps(info))
     verify_unrelated(Archive(SAFE / ASAR), Archive(NEW / ASAR), set(replacements))
     integrity.verify_entries(NEW / ASAR, list(replacements))

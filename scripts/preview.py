@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Loopback-only UI fixture, using the installed host React without copying it."""
+"""Loopback-only UI fixture, using fictional readings."""
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 import argparse
 import json
 import re
+import subprocess
 import sys
 sys.dont_write_bytecode = True
 from mod import Archive, ROOT, NEW, ASAR, SHARED
@@ -23,7 +24,16 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         path = self.path.split('?', 1)[0]
         try:
-            if path in ['/', '/tests/fixture.html']:
+            if not WINDOWS and path == '/':
+                data = b"""<!doctype html><meta charset="utf-8"><title>Codex usage preview</title>
+                <style>body{margin:18px;background:#202020;color:#eee;font:14px system-ui;
+                --color-text-secondary:#bbb}main{max-width:800px;margin:auto}</style>
+                <main></main><script src="/row.js"></script>"""
+                mime = 'text/html'
+            elif not WINDOWS and path == '/row.js':
+                data = ROW_JS
+                mime = 'text/javascript'
+            elif path in ['/', '/tests/fixture.html']:
                 html = (ROOT / 'tests/fixture.html').read_text(encoding='utf-8')
                 if WINDOWS:
                     replacement = (f'import {{{WINDOWS_ADAPTER.REACT} as loadReact, {WINDOWS_ADAPTER.JSX} as loadJSX, '
@@ -60,6 +70,11 @@ if __name__ == '__main__':
         HOST_FILES.add(Path(WINDOWS_ADAPTER.SHARED).name)
         for name in ['responsive', 'native-layout']:
             HOST_FILES.add('codex-usage-' + name + '.mjs')
+    else:
+        builder = ROOT / 'node_modules/.bin/esbuild'
+        if not builder.exists():
+            parser.error('Run npm install --no-save esbuild react react-dom first.')
+        ROW_JS = subprocess.check_output([str(builder), 'tests/row-preview.jsx', '--bundle'], cwd=ROOT)
     server = HTTPServer(('127.0.0.1', 0), Handler)
     print(f'http://127.0.0.1:{server.server_port}', flush=True)
     server.serve_forever()

@@ -83,7 +83,7 @@ def verify_builds(receipt, installed_hash):
     candidate = Archive(NEW / ASAR)
     digest = hashlib.sha256(candidate.header_bytes).hexdigest()
     info = plistlib.loads((NEW / PLIST).read_bytes())
-    if digest != receipt['header_sha256'] or info['ElectronAsarIntegrity']['Resources/app.asar']['hash'] != digest:
+    if digest != receipt['header_sha256'] or info['ElectronAsarIntegrity'][ASAR.relative_to('Contents').as_posix()]['hash'] != digest:
         raise ValueError('Candidate Electron integrity mismatch')
     for path in receipt['changed_entries']:
         candidate.read(path)

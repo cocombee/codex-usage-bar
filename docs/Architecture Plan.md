@@ -2,7 +2,13 @@
 
 Accepted desktop modification. The prior supported-side-panel option was superseded by the user's request for a fixed row above the chat input.
 
-## Current slice
+## macOS 26.1212
+
+The patch targets two Rspack chunks in `webview.asar`. It leaves `app.asar` intact and validates both archives through the native integrity dictionary. ComposerContent inserts a child before the workspace input chrome. It subscribes to the host account and conversation selectors, filters to the core quota bucket and reuses the host React instance. A separate notification observer feeds the existing per-chat speed estimator.
+
+`src/row.mjs` uses equal-length tracks for Weekly and either 5-hour or Context. A 300-minute window selects the four-pill layout even if its current reading is missing. Otherwise Context moves to the second position and fills with usage. The row measures seven layouts at the selected font size. Files changed stays in its original native location.
+
+## Windows preview and historical macOS layout
 
 Render Weekly, the native Files changed control, estimated token speed and Context in a row of native-styled pills. Preserve native chat input, plans, environment progress and additional fixed-content portals. Files changed is embedded only when the existing in-progress native control would be shown; its completed transcript representation remains owned by Codex.
 
@@ -18,10 +24,6 @@ No new persistence, network endpoint, credentials, durable telemetry or message 
 - Isolated renderer checks: existing React, native font sizes 12/14/18/20/24, seven widths from 320 to 1280, 188 px effective reflow, track visibility, native chip corners, absent outer frame, utility-strip spacing, input gap, unknown/zero/expired states, diff click/keyboard, native fallback and retained plan row.
 - Candidate checks: unique source anchors, generated-module syntax, archive readback, unchanged unrelated entries, updated archive/header/dictionary/native integrity, preserved fuses, and strict deep signature verification after dependency-ordered signing.
 - Pending: installed live account metrics, actual native diff opening and tooltip, native font/theme changes, cloud/remote behavior, and user visual acceptance. A fixture is not proof of these live flows.
-
-## Deferred five-hour usage
-
-Five-hour quota stays in the plan only. A future opt-in implementation selects the existing 300-minute window by duration, retains unknown/reset behavior and native usage color rules, and uses the same responsive and account/model ownership. It belongs between Weekly and token speed in the metric priority; the accepted Files changed slot remains adjacent to Weekly. Final ordering and enablement need an explicit future product decision. No five-hour pill or reset icon is rendered now.
 
 ## Delivery and recovery
 

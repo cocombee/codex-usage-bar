@@ -13,6 +13,7 @@ LIBRARY_LOADING_KEY = 'com.apple.security.cs.disable-library-validation'
 RESTRICTED_VENDOR_KEYS = frozenset({
     'com.apple.application-identifier',
     'com.apple.developer.aps-environment',
+    'com.apple.developer.associated-domains',
     'com.apple.developer.team-identifier',
     'com.apple.developer.usernotifications.communication',
     'com.apple.security.application-groups',

@@ -37,3 +37,33 @@ test('weekly remaining quota matches Codex: 8% used is 92% left',()=>{
   assert.equal(remainingPercent(8),92);assert.equal(remainingPercent(0),100);
   assert.equal(remainingPercent(100),0);assert.equal(remainingPercent(null),null);
 });
+
+test('5-hour quota follows duration independently of weekly placement', async () => {
+  const {fiveHourWindow} = await import('../src/metrics.mjs');
+  const hours = {windowDurationMins:300, usedPercent:80};
+  const week = {windowDurationMins:10080, usedPercent:1};
+  for (const snapshot of [{primary:week, secondary:hours}, {primary:hours, secondary:week}]) {
+    assert.equal(fiveHourWindow([{snapshot}]), hours);
+    assert.equal(weeklyWindow([{snapshot}]), week);
+  }
+  assert.equal(fiveHourWindow([{snapshot:{primary:week}}]), null);
+  assert.equal(fiveHourWindow([{snapshot:{primary:{...hours, usedPercent:null}}}]), null);
+});
+
+test('row counts down to the minute and discards expired readings and warnings', async () => {
+  const {quotaReading} = await import('../src/row.mjs');
+  const window = {usedPercent:90, resetsAt:4*3600+28*60};
+  assert.deepEqual(quotaReading(window,0), {left:10, tone:'low', long:'4h 28m', brief:'4h'});
+  assert.deepEqual(quotaReading(window,window.resetsAt*1000),
+    {left:null, tone:'normal', long:'Updating', brief:'Updating'});
+  assert.equal(quotaReading(null,0).left, null);
+  assert.equal(quotaReading({...window, usedPercent:100},0).left, 0);
+});
+
+test('only a reported 300-minute window reserves the second quota pill', async () => {
+  const {hasFiveHourWindow} = await import('../src/metrics.mjs');
+  assert.equal(hasFiveHourWindow(undefined),false);
+  assert.equal(hasFiveHourWindow([{snapshot:{primary:{windowDurationMins:10080}}}]),false);
+  assert.equal(hasFiveHourWindow([{snapshot:{secondary:{windowDurationMins:300,usedPercent:null}}}]),true);
+  assert.equal(hasFiveHourWindow([{snapshot:{primary:{windowDurationMins:300,usedPercent:0}}}]),true);
+});

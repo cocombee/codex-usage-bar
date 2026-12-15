@@ -15,6 +15,12 @@ import windows_patch_26_1007_9446
 
 class RendererFixture:
     def __init__(self, adapter):
+        if adapter is mod:
+            self.files = {
+                mod.PRIMARY: 'function c_(e){(r3.K,{...y,children:[l,C,h,g,f,k.pausedQueueDialog,v,b]})}',
+                mod.SHARED: 'onNotification(e,t,n=null,r,i=Date.now()){',
+            }
+            return
         if adapter is windows_patch:
             primary = '\n'.join([
                 'Oe=(0,jR.jsxs)(QL.Item,{children:[ce,De]})',

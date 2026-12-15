@@ -6,11 +6,11 @@ In macOS Terminal, from the downloaded repository, run:
 python3 scripts/setup.py
 ```
 
-Requirements: Apple Silicon macOS, Python 3.9+, Node.js 20+, the inspected desktop version `26.1007.30912` at `/Applications/ChatGPT.app`, and a writable checkout on the same filesystem as `/Applications` with backup space. Other versions stop without replacement; the installer never guesses new patch anchors or disables validation.
+Requirements: Apple Silicon macOS, Python 3.9+, Node.js 20+, the inspected desktop version `26.1212.32238` at `/Applications/ChatGPT.app`, and a writable checkout on the same filesystem as `/Applications` with backup space. Other versions stop without replacement; the installer never guesses new patch anchors or disables validation.
 
 ## Native desktop tool limitation
 
-The local ad-hoc signature prevents the native desktop tool bridge from authorizing on this version. Chat discovery, chat-to-chat messaging and other tools using that bridge are affected. Ordinary typing and replies worked after this installation. Accept this tradeoff before installing; no peer-authorization checks are disabled or spoofed. See [26.1007 compatibility](Codex%2026.1007%20Compatibility.md).
+A local signature can prevent the native desktop tool bridge from authorizing. Chat discovery and chat-to-chat messaging failed on [26.1007](Codex%2026.1007%20Compatibility.md). These tools remain unverified on 26.1212. Keep the original backup. Use a fresh checkout if a previous release already has a build receipt or recovery copies.
 
 ## Three steps
 
@@ -51,4 +51,4 @@ python3 scripts/setup.py --accept --confirm-rendered-ui --confirm-quit-reopen
 
 This optional command verifies the installed candidate, retained recovery bundles, signatures, fingerprints, and identity of the sole running app before saving your explicit attestation in `local-build.json`. It does not build, install, quit, launch, or delete the recovery app. Process health never grants acceptance automatically. You can update without recording acceptance: the installer preserves the known-working recovery copy first. If either check fails, preserve the receipts and recovery bundles; do not use the acceptance command to bypass a failed check.
 
-The 26.1007 candidate was installed from the verified vendor app through the manual-quit path. Its exact running bundle and retained original were verified; the user confirmed the bar appears, and ordinary chat continued. A further normal quit/reopen of the installed candidate, live metric accuracy and native diff interaction remain pending. Recovery to an older build is not acceptance of this candidate. Source-signing policy, timeouts, locking and failure recovery have automated coverage. This pinned installer cannot guarantee every macOS environment will launch successfully, so refusal and recovery are part of its contract.
+The 26.1212 candidate passed local build checks. Verify both quota readings against the account panel when available. On an account without a 5-hour limit, check that Context appears once in the second pill. Confirm ordinary chat, native tools and normal quit/reopen before recording acceptance.

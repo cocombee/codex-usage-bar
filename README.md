@@ -1,23 +1,27 @@
 # Codex Usage Bar
 
-See your weekly quota, changed files, response speed and context usage just above the Codex chat input.
+A compact row of rounded pills above the Codex composer. On macOS the second pill follows the quota windows Codex reports for your account.
 
-Codex Usage Bar is a community desktop modification that uses Codex's existing account state, theme and chat-font settings. It adds one compact row while preserving the native composer, Goal controls and Files changed action.
+**With a 5-hour limit**
 
-**Weekly â†’ Files changed â†’ Token speed â†’ Context**
+![Weekly, 5-hour, token speed and Context](assets/5-hour.png)
 
-[macOS setup](#macos) Â· [Windows preview](#windows-preview) Â· [Documentation](#documentation) Â· [Contributing](CONTRIBUTING.md)
+**Without a 5-hour limit**
+
+![Weekly, Context and token speed](assets/weekly-only.png)
+
+Both previews use sample readings.
+
+[macOS setup](#macos) · [Windows preview](#windows-preview) · [Documentation](#documentation) · [Contributing](CONTRIBUTING.md)
 
 ## What it shows
 
-| Metric | Behavior |
-| --- | --- |
-| **Weekly** | Account quota remaining and its reset countdown. The progress track shows the same remaining percentage. |
-| **Files changed** | The selected chat's native control, with its existing diff action. |
-| **Token speed** | An approximate, per-chat tokens-per-second estimate, marked `~`, during a running turn. It clears to `â€”` when the turn finishes or the chat becomes idle. |
-| **Context** | Context usage from the selected conversation's existing token-usage state. |
+- **Weekly and 5-hour** show the percentage remaining and time to reset. Only a reported 300-minute window gets a 5-hour pill. A zero balance still counts.
+- **Context** shows the percentage used in the current chat. Without a 5-hour window, it takes the second pill and its track fills as the conversation grows.
+- **Speed** estimates output tokens per second during the current turn. It clears when the chat goes idle.
+- Missing readings show `—`. The two tracks share available space equally. Narrow layouts shorten labels, switch to rings, then hide speed and any trailing Context pill.
 
-Missing data appears as `â€”`, never a fabricated zero. The row adapts to narrow composer widths by shortening labels and spacing; it keeps one row and follows the host's theme and font. Five-hour usage is not implemented.
+The macOS row leaves Files changed and Goal in their native positions. The older Windows preview keeps its original Weekly, Files changed, Speed and Context layout.
 
 ## Compatibility
 
@@ -25,12 +29,12 @@ Missing data appears as `â€”`, never a fabricated zero. The row adapts to n
 
 | Platform | Pinned application | Status |
 | --- | --- | --- |
-| Apple Silicon macOS | Desktop `26.1007.30912` | Installed locally; bar visible and ordinary chat observed. Native desktop tools are unavailable; remaining checks below. |
+| Apple Silicon macOS | Desktop `26.1212.32238` | Local candidate verified. Installed-app validation pending. |
 | Windows x64 | Store package `26.1002.7124.0`, renderer `26.1002.52244` | Experimental local preview; native rendering observed, full acceptance pending. |
 | Windows x64 | Store package `26.1007.2314.0`, renderer `26.1007.21434` | Retained local adapter and recovery build. |
 | Windows x64 | Store package `26.1007.9446.0`, renderer `26.1007.71326` | Exact source hashes, renderer bindings and patch anchors inspected; native acceptance pending. |
 
-**macOS 26.1007 limitation:** replacing the app signature prevents native desktop tools, including chat discovery and chat-to-chat messaging, from authorizing. Ordinary typing and replies worked in the observed installation. Install only if you accept that limitation; the installer does not bypass signing checks. See the [compatibility record](docs/Codex%2026.1007%20Compatibility.md).
+**Signing tradeoff on macOS** — Replacing the vendor signature can break native desktop tools, including chat discovery and chat-to-chat messaging. This happened on [26.1007](docs/Codex%2026.1007%20Compatibility.md). The impact on 26.1212 is unverified.
 
 A desktop update needs fresh compatibility review. Changing a version number or bypassing a hash check is not a supported upgrade path.
 
@@ -89,7 +93,7 @@ Automated checks cover metric calculations, responsive layouts, native diff comp
 
 Native application checks are tracked separately:
 
-- **macOS:** the exact installed 26.1007 candidate and retained vendor rollback copy were verified; the user confirmed the bar is visible, and ordinary chat continued. A further normal quit/reopen of that installed candidate, live metric accuracy and native diff interaction still need acceptance.
+- **macOS** — The 26.1212 candidate passed archive, integrity and signature verification. Both layouts passed isolated browser tests. Installation, live metrics, native tools and normal quit/reopen remain unverified.
 - **Windows:** the row rendered in chats and on new-chat screens, and Weekly matched the core account quota. Live token speed, actual diff interaction, full display-scaling checks and two normal shared-profile launches remain pending.
 - **Both platforms:** token speed is an estimate from desktop lifecycle events, not provider API timing. Passing tests or a healthy process does not establish every live-app behavior.
 
@@ -105,7 +109,7 @@ node --test tests/diff-slot.test.mjs tests/metrics.test.mjs tests/speed.test.mjs
 
 The [CI workflow](.github/workflows/ci.yml) runs shared and platform-specific synthetic tests on macOS and Windows with Node.js 22 and Python 3.11. Native installed-app acceptance is tracked separately.
 
-Installer tests use Python's standard library; platform-specific cases need their target OS. UI fixture tests additionally need a local verified candidate, Playwright and Chrome.
+Installer tests use Python's standard library; platform-specific cases need their target OS. See the contribution guide for browser fixture dependencies.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, test commands and what to include in a pull request.
 

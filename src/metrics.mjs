@@ -1,10 +1,17 @@
 // Pure presentation rules. Missing values never become a synthetic zero.
-export function weeklyWindow(entries) {
+export const weeklyWindow = entries => quotaWindow(entries, 10080);
+export const fiveHourWindow = entries => quotaWindow(entries, 300);
+
+// Window availability and a valid reading are separate. A reported window
+// waiting for a refresh keeps its slot, even when the reading is missing.
+export const hasFiveHourWindow = entries => quotaWindow(entries, 300, false) !== null;
+
+function quotaWindow(entries, duration, requireReading = true) {
   if (!Array.isArray(entries)) return null;
   for (const entry of entries) {
     // Host adapters select the relevant model bucket before calling this.
     for (const window of [entry?.snapshot?.primary, entry?.snapshot?.secondary]) {
-      if (window?.windowDurationMins === 10080 && Number.isFinite(window.usedPercent)) return window;
+      if (window?.windowDurationMins === duration && (!requireReading || Number.isFinite(window.usedPercent))) return window;
     }
   }
   return null;

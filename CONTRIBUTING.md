@@ -70,14 +70,21 @@ The macOS suite does not establish Windows compatibility. Windows file-locking a
 
 ### Rendered fixture
 
-The fixture requires a **locally built, verified candidate**, Node.js 20+, Playwright and Chrome. It loads host React from the candidate and supplies fictional metrics; it does not connect to the running application.
-
-On macOS, set the absolute path to a `node_modules` directory containing Playwright:
+The macOS fixture uses fictional readings with local React. It runs independently of the desktop app. Start the preview and open the printed URL. Append `?weekly-only` for the three-pill variant.
 
 ```sh
-export CODEX_USAGE_NODE_MODULES="/absolute/path/to/node_modules"
-node tests/render.mjs
+npm install --no-save esbuild react react-dom playwright-core
+npm run preview
 ```
+
+In another terminal, supply the loopback URL printed by the preview server.
+
+```sh
+export CODEX_USAGE_BROWSER='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+node tests/render-row.mjs "$PREVIEW_URL"
+```
+
+The Windows fixture requires a verified local candidate and Playwright.
 
 On Windows:
 

@@ -30,7 +30,7 @@ class ProtectedRecoveryTests(unittest.TestCase):
         for bundle, payload in [(mod.APP, b'pending'), (mod.NEW, b'working'), (mod.SAFE, b'baseline')]:
             (bundle / mod.ASAR).parent.mkdir(parents=True)
             (bundle / mod.ASAR).write_bytes(payload)
-            (bundle / mod.PLIST).write_bytes(plistlib.dumps({'ElectronAsarIntegrity': {'Resources/app.asar': {'hash': 'fixture'}}}))
+            (bundle / mod.PLIST).write_bytes(plistlib.dumps({'ElectronAsarIntegrity': {'Resources/webview.asar': {'hash': 'fixture'}}}))
         self.stack.enter_context(patch.object(mod, 'BASELINE', mod.sha(mod.SAFE / mod.ASAR)))
         receipt = {'version': mod.VERSION, 'state': 'installed_pending_live_check',
                    'candidate_sha256': mod.sha(mod.APP / mod.ASAR), 'preinstall_sha256': mod.sha(mod.NEW / mod.ASAR),

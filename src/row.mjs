@@ -1,0 +1,110 @@
+import {weeklyWindow, hasFiveHourWindow, fiveHourWindow, contextPercent, percentText, remainingPercent, quotaTone, resetText} from './metrics.mjs';
+import {readSpeed, subscribeSpeed} from './speed.mjs';
+
+const styles = `
+.cu-row {
+  display:flex; align-items:center; gap:8px; white-space:nowrap;
+  box-sizing:border-box; min-width:0; width:100%; padding:0; overflow-x:auto;
+  font-size:var(--codex-chat-font-size,14px); line-height:1.2;
+  font-variant-numeric:tabular-nums; color:var(--color-text,inherit);
+}
+.cu-row>span {
+  display:flex; align-items:center; justify-content:space-evenly; gap:8px; flex:none;
+  background:var(--color-surface-elevated-secondary,#2a2a2a);
+  border:1px solid color-mix(in oklab,var(--color-border,#444) 80%,transparent);
+  border-radius:var(--radius-3xl,24px); padding:6px 8px; box-sizing:border-box;
+}
+.cu-row:not([data-size="0"]) {gap:5px}
+.cu-row:not([data-size="0"])>span {gap:5px; padding-inline:6px}
+.cu-row .quota {flex:1 0 auto}
+.cu-row .muted {color:var(--color-text-secondary,currentColor)}
+.cu-row .warning {--tone:var(--color-chart-yellow,#c79719)}
+.cu-row .low {--tone:var(--color-chart-red,#e55757)}
+.cu-row .figure {color:var(--tone,currentColor);font-weight:inherit}
+.cu-row .meter {flex:1 0 2.2em; height:.4em; border-radius:1em;
+  background:color-mix(in srgb,currentColor 13%,transparent)}
+.cu-row .meter::before {content:"";display:block;width:var(--left);height:100%;
+  border-radius:inherit;background:var(--tone,currentColor)}
+.cu-row :is(.short,.brief,.tiny) {display:none}
+.cu-row:not([data-size="0"]) .full {display:none}
+.cu-row:not([data-size="0"]) .short {display:inline}
+.cu-row:not([data-size="0"],[data-size="1"]) .long {display:none}
+.cu-row[data-size="2"] .brief {display:inline}
+.cu-row:is([data-size="3"],[data-size="4"],[data-size="5"],[data-size="6"]) .meter {
+  flex:none; width:1em; height:1em; background:conic-gradient(var(--tone,currentColor) var(--left),
+  color-mix(in srgb,currentColor 13%,transparent) 0); mask:radial-gradient(transparent 43%,black 48%)}
+.cu-row[data-size="6"] {font-size:min(var(--codex-chat-font-size,14px),12px);gap:3px}
+.cu-row[data-size="6"]>span {gap:3px; padding-inline:4px}
+.cu-row[data-size="3"] .tiny {display:inline}
+.cu-row[data-size="3"] .unit, .cu-row:is([data-size="4"],[data-size="5"],[data-size="6"]) .speed,
+.cu-row:is([data-size="5"],[data-size="6"]) .context,.cu-row[data-size="6"] .short {display:none}
+`;
+
+export function quotaReading(window, now) {
+  const expired = window?.resetsAt != null && window.resetsAt * 1000 <= now;
+  const used = expired ? null : window?.usedPercent;
+  const left = remainingPercent(used);
+  const brief = resetText(window?.resetsAt, now, true);
+  let long = resetText(window?.resetsAt, now);
+  if (long.endsWith('h') && !long.includes('d')) {
+    long += ' ' + Math.ceil((window.resetsAt - now / 1000) / 60) % 60 + 'm';
+  }
+  return {left, brief, long, tone:quotaTone(used)};
+}
+
+function fit(row) {
+  for (let size = 0; size <= 6; size++) {
+    row.dataset.size = size;
+    if (row.scrollWidth <= row.clientWidth) break;
+  }
+}
+
+export function createBar(React) {
+  const h = React.createElement;
+  const label = (kind, text) => h('span', {className:'muted ' + kind}, text);
+  function quota(name, short, reading, isContext = false) {
+    const {left:percent, tone, long, brief} = reading;
+    const title = isContext ? 'Context window used: ' + percentText(percent)
+      : name + (percent == null ? ' unavailable' : ' ' + percentText(percent) + ' left · ' + long);
+    return h('span', {className:'quota ' + tone, title, 'aria-label':title, role:'group'},
+      label('full', name), label('short', short),
+      h('span', {className:'meter', style:{'--left':(percent ?? 0) + '%'}, 'aria-hidden':true}),
+      h('span', {className:'figure'}, percentText(percent)), isContext ? null : label('long', long), isContext ? null : label('brief', brief));
+  }
+  return function UsageRow({hostId, conversationId, usage, entries}) {
+    const ref = React.useRef(null);
+    const [, tick] = React.useState(0);
+    const subscribe = React.useCallback(fn => subscribeSpeed(hostId, conversationId, fn), [hostId, conversationId]);
+    const speed = React.useSyncExternalStore(subscribe, () => readSpeed(hostId, conversationId));
+    const now = Date.now();
+    const week = quotaReading(weeklyWindow(entries), now);
+    const hasHours = hasFiveHourWindow(entries);
+    const hours = quotaReading(fiveHourWindow(entries), now);
+    const context = contextPercent(usage);
+    React.useLayoutEffect(() => {
+      const row = ref.current;
+      const resize = () => fit(row);
+      const observer = new ResizeObserver(resize);
+      observer.observe(row);
+      document.fonts.addEventListener('loadingdone', resize);
+      const timer = setInterval(() => tick(n => n + 1), 30000);
+      return () => {
+        observer.disconnect();
+        document.fonts.removeEventListener('loadingdone', resize);
+        clearInterval(timer);
+      };
+    }, []);
+    React.useLayoutEffect(() => fit(ref.current),
+      [week.left, week.long, hasHours, hours.left, hours.long, context, speed]);
+    return h('div', {ref, className:'cu-row', role:'group', 'aria-label':'Codex usage'},
+      h('style', null, styles),
+      quota('Weekly', 'Wk', week),
+      hasHours ? quota('5-hour', '5h', hours)
+        : quota('Context', 'Ctx', {left:context, tone:quotaTone(context)}, true),
+      h('span', {className:'speed', title:'Estimated output tokens per second during this turn'},
+        label('bolt','⚡'), speed == null ? '—' : '~' + speed,
+        label('full','token/s'), label('short unit','tok/s'), label('tiny','t/s')),
+      hasHours && h('span', {className:'context ' + quotaTone(context), title:'Context window used'},
+        label('full','Context'), label('short','Ctx'), h('span', {className:'figure'},percentText(context))));
+  };
+}
