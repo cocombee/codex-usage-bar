@@ -17,6 +17,10 @@ const styles = `
 .cu-row:not([data-size="0"]) {gap:5px}
 .cu-row:not([data-size="0"])>span {gap:6px}
 .cu-row .quota {flex:1 0 auto}
+/* In ring layouts each visible internal gap gets one share of spare width.
+   Quotas and speed have two gaps each, trailing Context has one. */
+.cu-row:is([data-size="3"],[data-size="4"]) :is(.quota,.speed) {flex-grow:2}
+.cu-row:is([data-size="3"],[data-size="4"]) .context {flex-grow:1}
 .cu-row .muted {color:var(--color-text-secondary,currentColor)}
 .cu-row .warning {--tone:var(--color-chart-yellow,#c79719)}
 .cu-row .low {--tone:var(--color-chart-red,#e55757)}
@@ -108,7 +112,7 @@ export function createBar(React) {
       hasHours ? quota('5-hour', '5h', hours)
         : quota('Context', 'Ctx', {left:context, tone:quotaTone(context)}, true),
       h('span', {className:'speed', title:'Estimated output tokens per second during this turn'},
-        label('bolt','⚡'), speed == null ? '—' : '~' + speed,
+        label('bolt','⚡'), h('span', null, speed == null ? '—' : '~' + speed),
         label('full','token/s'), label('short unit','tok/s'), label('tiny','t/s')),
       hasHours && h('span', {className:'context ' + quotaTone(context), title:'Context window used'},
         label('full','Context'), label('short','Ctx'), h('span', {className:'figure'},percentText(context))));

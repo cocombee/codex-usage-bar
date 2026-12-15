@@ -41,11 +41,15 @@ try {
               [...row.querySelectorAll('.quota .figure')].some(el => !el.offsetWidth))
             throw Error(JSON.stringify({font,width,size,weeklyOnly,text:row.innerText}));
           const pills = [...row.querySelectorAll(':scope > span')].filter(el => el.offsetWidth);
+          const gaps = [];
           for (const pill of pills) {
             const css = getComputedStyle(pill);
             // Flex alignment can change the visible inset even with fixed CSS padding.
             const bounds = pill.getBoundingClientRect();
             const items = [...pill.children].filter(el => el.offsetWidth);
+            for (let i=1; i<items.length; i++) {
+              gaps.push(items[i].getBoundingClientRect().left - items[i-1].getBoundingClientRect().right);
+            }
             const start = items[0].getBoundingClientRect().left - bounds.left;
             const end = bounds.right - items.at(-1).getBoundingClientRect().right;
             if (Math.abs(start - 13) > 0.1 || Math.abs(end - 13) > 0.1)
@@ -57,6 +61,8 @@ try {
                 Math.abs(pill.getBoundingClientRect().height - parseFloat(css.lineHeight) - 14) > 0.1)
               throw Error(JSON.stringify({font,width,size,padding:css.padding,height:css.height}));
           }
+          if (Math.max(...gaps) - Math.min(...gaps) > 0.1)
+            throw Error(JSON.stringify({font,width,size,weeklyOnly,gaps}));
           for (const meter of row.querySelectorAll('.meter')) {
             const rect = meter.getBoundingClientRect();
             const fill = getComputedStyle(meter, '::before');
