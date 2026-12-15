@@ -10,9 +10,9 @@ export function subscribeSpeed(host,thread,callback){
   callbacks.add(callback);listeners.set(key,callbacks);
   return()=>{callbacks.delete(callback);if(!callbacks.size)listeners.delete(key);};
 }
-export function readSpeed(host,thread){
+export function readSpeed(host,thread,turn){
   const state=hosts.get(host)?.get(thread);
-  return state?.active&&state.hasTurnSample?state.speed:null;
+  return state?.active&&state.hasTurnSample&&(turn==null||state.turn===turn)?state.speed:null;
 }
 function resetSegment(state,now){state.started=now;state.paused=0;state.blockedAt=state.tools.size?now:null;}
 function elapsed(state,now){return state.started==null?null:Math.max(0,now-state.started-state.paused-(state.blockedAt==null?0:now-state.blockedAt))/1000;}
@@ -101,4 +101,34 @@ export function createSnapshotSpeed(){
     }
     return weightedSpeed(samples);
   };
+}
+
+// macOS can stream visible output well before the first usable count. This
+// provisional rate is independent of the history of measured token counts.
+const streams=new Map();
+const streamKey=(host,thread,turn)=>JSON.stringify([host,thread,turn]);
+export function subscribeEarlySpeed(host,thread,turn,callback){
+  const key=streamKey(host,thread,turn);
+  const callbacks=streams.get(key)??new Set();
+  let item, start, previous, published, bytes;
+  function sample(id,size,now){
+    // Exclude the first batch (unknown start), gaps and other message items.
+    if(id!==item||now<previous||now-previous>1200){
+      item=id;start=previous=published=now;bytes=0;
+      return;
+    }
+    previous=now;
+    bytes+=size;
+    if(now-published<250)return;
+    const rate=Math.round((bytes/4)*1000/(now-start));
+    if(rate>0){published=now;callback(rate);}
+  }
+  callbacks.add(sample);
+  streams.set(key,callbacks);
+  return ()=>{callbacks.delete(sample);if(!callbacks.size)streams.delete(key);};
+}
+export function observeStreamSize(host,thread,turn,item,size,now=performance.now()){
+  if(!item||!Number.isSafeInteger(size)||size<=0||!Number.isFinite(now))return;
+  const callbacks=streams.get(streamKey(host,thread,turn));
+  if(callbacks)for(const sample of callbacks)sample(item,size,now);
 }

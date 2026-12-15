@@ -1,7 +1,7 @@
 import React from 'react';
 import {createRoot} from 'react-dom/client';
 import {createBar} from '../src/row.mjs';
-import {observeMetric} from '../src/speed.mjs';
+import {observeMetric, observeStreamSize} from '../src/speed.mjs';
 
 const Row = createBar(React);
 const now = Date.now()/1000;
@@ -19,6 +19,7 @@ function PreviewRow() {
   const [snapshot, setSnapshot] = React.useState({active:false, turnId:'previous'});
   if (new URLSearchParams(location.search).has('snapshots')) {
     window.updateSnapshot = setSnapshot;
+    window.streamSize = (bytes, time) => observeStreamSize('local','snapshot','a','message',bytes,time);
     return <Row hostId="local" conversationId="snapshot" entries={entries} {...snapshot}/>;
   }
   return <Row hostId="local" conversationId="demo" entries={entries}

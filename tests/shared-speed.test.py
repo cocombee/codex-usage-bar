@@ -18,7 +18,8 @@ class RendererFixture:
         if adapter is mod:
             self.files = {
                 mod.PRIMARY: 'function c_(e){(r3.K,{...y,children:[l,C,h,g,f,k.pausedQueueDialog,v,b]})}',
-                mod.SHARED: 'onNotification(e,t,n=null,r,i=Date.now()){',
+                mod.SHARED: ('onNotification(e,t,n=null,r,i=Date.now()){'
+                             'listener:({params:e},t)=>{o&&$()&&H.delta(e.threadId,e.turnId,e.itemId,e.delta,t)}'),
             }
             return
         if adapter is windows_patch:
@@ -91,6 +92,28 @@ assert.deepEqual(bar.props.entries[0].snapshot.secondary,weekly);
 assert.equal(bar.props.usage.last.totalTokens,29);
 ''', encoding='utf-8')
                 subprocess.run(['node', str(script)], check=True, timeout=15)
+
+    def test_macos_listener_forwards_only_size_and_preserves_native_delta(self):
+        bundle = mod.patch_sources(RendererFixture(mod))[mod.SHARED].decode()
+        listener = bundle.split('listener:', 1)[1]
+        script = """
+const assert = require('node:assert/strict');
+const t='host', $=()=>true, __cuEncoder=new TextEncoder(), native=[], sizes=[];
+let o=true, __cuStream=(...args)=>sizes.push(args);
+const H={delta:(...args)=>native.push(args)};
+const listener=""" + listener + """;
+const params={threadId:'thread', turnId:'turn', itemId:'item', delta:'a😀'};
+listener({params},15);
+assert.deepEqual(sizes,[['host','thread','turn','item',5]]);
+assert.deepEqual(native,[['thread','turn','item','a😀',15]]);
+__cuStream=()=>{throw Error('observer failed')};
+listener({params},16);
+assert.equal(native[1][4],16);
+o=false;
+listener({params},17);
+assert.equal(native.length,2);
+"""
+        subprocess.run(['node', '-e', script], check=True, timeout=15)
 
     def test_packaged_speed_clears_on_completion_for_both_adapters(self):
         # Both adapters read text and normalize a Windows checkout's CRLF.

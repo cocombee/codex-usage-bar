@@ -1,5 +1,5 @@
 import {weeklyWindow, hasFiveHourWindow, fiveHourWindow, contextPercent, percentText, remainingPercent, quotaTone, resetText} from './metrics.mjs';
-import {createSnapshotSpeed, readSpeed, subscribeSpeed} from './speed.mjs';
+import {createSnapshotSpeed, readSpeed, subscribeEarlySpeed, subscribeSpeed} from './speed.mjs';
 
 const styles = `
 .cu-placement {
@@ -153,14 +153,24 @@ export function createBar(React) {
     const ref = React.useRef(null);
     const [, tick] = React.useState(0);
     const subscribe = React.useCallback(fn => subscribeSpeed(hostId, conversationId, fn), [hostId, conversationId]);
-    const observed = React.useSyncExternalStore(subscribe, () => readSpeed(hostId, conversationId));
+    const observed = React.useSyncExternalStore(subscribe, () => readSpeed(hostId, conversationId, turnId));
     const measure = React.useMemo(() => createSnapshotSpeed(), [hostId, conversationId]);
     const [estimate, setEstimate] = React.useState(null);
     const total = usage?.total?.outputTokens, last = usage?.last?.outputTokens;
     React.useLayoutEffect(() => {
       setEstimate(measure(active, turnId, total, last));
     }, [measure, active, turnId, total, last]);
-    const speed = active === false ? null : observed ?? estimate;
+    const measured = observed > 0 ? observed : estimate > 0 ? estimate : null;
+    const [early, setEarly] = React.useState(null);
+    React.useLayoutEffect(() => {
+      setEarly(null);
+      if (active && turnId && measured == null)
+        return subscribeEarlySpeed(hostId, conversationId, turnId, setEarly);
+    }, [hostId, conversationId, turnId, active, measured]);
+    const speed = active === false ? null : measured ?? early;
+    const speedTitle = measured == null && speed != null
+      ? 'Early estimate from streamed reply size. Waiting for Codex token counts.'
+      : 'Estimated output tokens per second during this turn';
     const now = Date.now();
     const week = quotaReading(weeklyWindow(entries), now);
     const hasHours = hasFiveHourWindow(entries);
@@ -189,7 +199,7 @@ export function createBar(React) {
       quota('Weekly', 'Wk', week),
       hasHours ? quota('5-hour', '5h', hours)
         : quota('Context', 'Ctx', {left:context, tone:quotaTone(context)}, true),
-      h('span', {className:'speed', title:'Estimated output tokens per second during this turn'},
+      h('span', {className:'speed', title:speedTitle},
         label('bolt','⚡'), h('span', null, speed == null ? '—' : '~' + speed),
         label('full','token/s'), label('short unit','tok/s'), label('tiny','t/s')),
       hasHours && h('span', {className:'context ' + quotaTone(context), title:'Context window used'},

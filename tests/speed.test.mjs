@@ -131,7 +131,7 @@ test('idle thread status clears speed but active status cannot invent turn timin
   stop();
 });
 
-import {createSnapshotSpeed} from '../src/speed.mjs';
+import {createSnapshotSpeed,observeStreamSize,subscribeEarlySpeed} from '../src/speed.mjs';
 test('composer-only usage measures new output, ignores repeats and clears on idle',()=>{
   const measure=createSnapshotSpeed();
   assert.equal(measure(false,'old',200,100,0),null);
@@ -152,4 +152,31 @@ test('attaching mid-turn requires a fresh interval and cannot carry speed into a
   assert.equal(measure(true,'a',120,100,1010),null);
   assert.equal(measure(true,'a',200,80,2010),80);
   assert.equal(measure(true,'b',200,80,3010),null);
+});
+
+test('early rate uses only a fresh interval in the current host, thread, turn and item',()=>{
+  const rates=[];
+  const stop=subscribeEarlySpeed('local','chat','a',rate=>rates.push(rate));
+  const send=(size,now,id='message')=>observeStreamSize('local','chat','a',id,size,now);
+  send(500,0);
+  send(12,100);
+  for(const ids of [['other','chat','a'],['local','other','a'],['local','chat','b']])
+    observeStreamSize(...ids,'message',100,260);
+  send(0,260);
+  assert.deepEqual(rates,[]);
+  send(28,250);
+  assert.deepEqual(rates,[40]);
+  send(800,2500);
+  send(60,2750);
+  send(1000,3000,'final');
+  send(30,3250,'final');
+  assert.deepEqual(rates,[40,60,30]);
+  stop();
+  send(100,3500,'final');
+  assert.deepEqual(rates,[40,60,30]);
+});
+test('a stale raw report cannot mask the new turn’s early rate',()=>{
+  sample('early','thread','a',100,100,0,1,false);
+  assert.equal(readSpeed('early','thread','a'),100);
+  assert.equal(readSpeed('early','thread','b'),null);
 });

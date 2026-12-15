@@ -156,7 +156,16 @@ def patch_sources(archive):
     primary, shared = (archive.read(path).decode('utf-8') for path in (PRIMARY, SHARED))
     anchor = 'onNotification(e,t,n=null,r,i=Date.now()){'
     shared = unique_replace(shared, anchor, anchor + 'try{__cuObserve(this.hostId,e,t)}catch{}', 'macOS notification observer')
-    shared = 'import{observeMetric as __cuObserve}from"../codex-usage-speed.mjs";\n' + shared
+    # The selected thread's existing delta listener fires before usage reports.
+    # Its second parameter shadows the host ID. Keep the native timestamp intact.
+    anchor = 'listener:({params:e},t)=>{o&&$()&&H.delta(e.threadId,e.turnId,e.itemId,e.delta,t)}'
+    shared = unique_replace(shared, anchor, (
+        'listener:({params:e},__cuTime)=>{if(o&&$()){'
+        'try{__cuStream(t,e.threadId,e.turnId,e.itemId,__cuEncoder.encode(e.delta).byteLength)}catch{}'
+        'H.delta(e.threadId,e.turnId,e.itemId,e.delta,__cuTime)}}'
+    ), 'macOS selected thread stream')
+    shared = ('import{observeMetric as __cuObserve,observeStreamSize as __cuStream}'
+              'from"../codex-usage-speed.mjs";\nconst __cuEncoder=new TextEncoder();\n' + shared)
 
     # Keep inside ComposerContent's Rspack factory. The workspace memo already
     # depends on y (drop area with conversationId and hostId). Subscribe in a

@@ -33,7 +33,7 @@ The two tracks share spare space equally, with matching gaps between readings. E
 
 - **Weekly and 5-hour** show the percentage remaining and time to reset. Only a reported 300-minute window gets a 5-hour pill. A zero balance still counts.
 - **Context** shows the percentage used in the current chat. Without a 5-hour window, it takes the second pill and its track fills as the conversation grows.
-- **Speed** estimates output tokens per second during the current turn. It appears after a fresh token report and clears when the chat goes idle. On macOS, the active chat’s usage reports provide a fallback if the renderer misses notifications.
+- **Speed** estimates output tokens per second during the current turn. On macOS, an early estimate can appear as the reply streams. Codex’s reported output counts take over once available. The pill clears when the chat goes idle.
 - Missing readings show `—`. The two tracks share available space equally. Narrow layouts shorten labels, switch to rings, then hide speed and any trailing Context pill.
 
 The macOS row leaves Files changed and Goal in their native positions. The older Windows preview keeps its original Weekly, Files changed, Speed and Context layout.
@@ -78,7 +78,7 @@ python3 scripts/setup.py
 
 Keep Terminal open. Codex stays open during the build; installation closes and reopens it. The installer validates the source, signs the local candidate, preserves a verified recovery copy and stops on unsupported input.
 
-The modified app uses local ad-hoc signing. Account data and Keychain are preserved, but macOS may request authorization for the changed app. The installer does not use sudo or change system security settings.
+The modified app uses local ad-hoc signing by default. A checkout with a pinned local Apple Development profile reuses that signing identity. Account data and Keychain are preserved, but macOS may request authorization for the changed app. The installer does not use sudo or change system security settings.
 
 After installation, check the rendered row and normally quit/reopen the installed app. Follow the [macOS installation guide](docs/Installation.md) to record acceptance or diagnose a failed install.
 

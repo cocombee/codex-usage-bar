@@ -145,12 +145,22 @@ try {
   }, [active,total]);
   await snapshot(true,100);
   assert.match(await pill.innerText(), /—/);
+  await page.evaluate(() => {
+    window.streamSize(10,1000);
+    window.streamSize(40,1250);
+  });
+  await page.waitForFunction(() => document.querySelector('.speed').innerText.includes('~40'));
+  assert.match(await pill.getAttribute('title'), /Early estimate/);
   await page.waitForTimeout(500);
   await snapshot(true,190);
   assert.match(await pill.innerText(), /~[1-9]\d*/);
+  assert.doesNotMatch(await pill.getAttribute('title'), /Early estimate/);
+  const measured = await pill.innerText();
+  await page.evaluate(() => window.streamSize(100,1500));
+  assert.equal(await pill.innerText(), measured);
   await snapshot(false,190);
   assert.match(await pill.innerText(), /—/);
-  console.log('Composer-only token speed appears and clears on idle');
+  console.log('Provisional speed yields to usage reports and clears on idle');
 } finally {
   await browser.close();
 }
