@@ -9,13 +9,13 @@ const styles = `
   font-variant-numeric:tabular-nums; color:var(--color-text,inherit);
 }
 .cu-row>span {
-  display:flex; align-items:center; justify-content:space-evenly; gap:8px; flex:none;
+  display:flex; align-items:center; justify-content:space-between; gap:8px; flex:none;
   background:var(--color-surface-elevated-secondary,#2a2a2a);
   border:1px solid color-mix(in oklab,var(--color-border,#444) 80%,transparent);
   border-radius:var(--radius-3xl,24px); padding:6px 8px; box-sizing:border-box;
 }
 .cu-row:not([data-size="0"]) {gap:5px}
-.cu-row:not([data-size="0"])>span {gap:6px; padding-inline:6px}
+.cu-row:not([data-size="0"])>span {gap:6px}
 .cu-row .quota {flex:1 0 auto}
 .cu-row .muted {color:var(--color-text-secondary,currentColor)}
 .cu-row .warning {--tone:var(--color-chart-yellow,#c79719)}
@@ -35,7 +35,7 @@ const styles = `
   color-mix(in srgb,currentColor 10%,transparent) 0); mask:radial-gradient(transparent 43%,black 48%)}
 .cu-row:is([data-size="3"],[data-size="4"],[data-size="5"],[data-size="6"]) .meter::before {content:none}
 .cu-row[data-size="6"] {font-size:min(var(--codex-chat-font-size,14px),12px);gap:3px}
-.cu-row[data-size="6"]>span {gap:3px; padding-inline:3px}
+.cu-row[data-size="6"]>span {gap:3px}
 .cu-row[data-size="3"] .tiny {display:inline}
 .cu-row[data-size="3"] .unit, .cu-row:is([data-size="4"],[data-size="5"],[data-size="6"]) .speed,
 .cu-row:is([data-size="5"],[data-size="6"]) .context,.cu-row[data-size="6"] .short {display:none}

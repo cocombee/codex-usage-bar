@@ -40,13 +40,19 @@ try {
               row.querySelectorAll('.quota .figure').length !== 2 ||
               [...row.querySelectorAll('.quota .figure')].some(el => !el.offsetWidth))
             throw Error(JSON.stringify({font,width,size,weeklyOnly,text:row.innerText}));
-          const side = size === 0 ? '8px' : size === 6 ? '3px' : '6px';
           const pills = [...row.querySelectorAll(':scope > span')].filter(el => el.offsetWidth);
           for (const pill of pills) {
             const css = getComputedStyle(pill);
+            // Flex alignment can change the visible inset even with fixed CSS padding.
+            const bounds = pill.getBoundingClientRect();
+            const items = [...pill.children].filter(el => el.offsetWidth);
+            const start = items[0].getBoundingClientRect().left - bounds.left;
+            const end = bounds.right - items.at(-1).getBoundingClientRect().right;
+            if (Math.abs(start - 9) > 0.1 || Math.abs(end - 9) > 0.1)
+              throw Error(JSON.stringify({font,width,size,start,end}));
             const corners = ['TopLeft','TopRight','BottomLeft','BottomRight'];
             if (css.paddingTop !== '6px' || css.paddingBottom !== '6px' ||
-                css.paddingLeft !== side || css.paddingRight !== side ||
+                css.paddingLeft !== '8px' || css.paddingRight !== '8px' ||
                 corners.some(corner => css['border'+corner+'Radius'] !== '24px') ||
                 Math.abs(pill.getBoundingClientRect().height - parseFloat(css.lineHeight) - 14) > 0.1)
               throw Error(JSON.stringify({font,width,size,padding:css.padding,height:css.height}));
