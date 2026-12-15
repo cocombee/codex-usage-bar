@@ -2,15 +2,21 @@ import {weeklyWindow, hasFiveHourWindow, fiveHourWindow, contextPercent, percent
 import {readSpeed, subscribeSpeed} from './speed.mjs';
 
 const styles = `
+.cu-placement {
+  width:100%; min-width:0; --cu-inset:var(--home-composer-inline-inset,13px);
+}
 .cu-row {
+  margin-left:calc(var(--cu-left,0px) + var(--cu-inset));
+  margin-right:calc(var(--cu-right,0px) + var(--cu-inset));
   display:flex; align-items:center; gap:8px; white-space:nowrap;
-  box-sizing:border-box; min-width:0; width:100%; padding:0; overflow-x:auto;
+  box-sizing:border-box; min-width:0; width:auto; padding:0; overflow-x:auto;
   font-size:var(--codex-chat-font-size,14px); line-height:1.2;
   font-variant-numeric:tabular-nums; color:var(--color-text,inherit);
 }
 .cu-row>span {
   display:flex; align-items:center; justify-content:space-between; gap:8px; flex:none;
-  background:var(--color-surface-elevated-secondary,#2a2a2a);
+  background-color:var(--cu-fill,var(--color-background-composer-surface,var(--color-surface-elevated-secondary,Canvas)));
+  backdrop-filter:var(--cu-backdrop,none);
   border:1px solid color-mix(in oklab,var(--color-border,#444) 80%,transparent);
   border-radius:var(--radius-3xl,24px); padding:6px 12px; box-sizing:border-box;
 }
@@ -63,8 +69,72 @@ function fit(row) {
     // Without trailing Context, S and XS have the same two readings.
     // Prefer S's tracks until they no longer fit, then switch both to rings.
     row.dataset.size = size;
-    if (row.scrollWidth <= width) break;
+    if (row.scrollWidth > width) continue;
+    // scrollWidth rounds to whole pixels. Check the painted edge too so
+    // a fractional overflow cannot eat into either composer inset.
+    const last = [...row.children].reverse().find(el => el.offsetWidth);
+    if (!last) break;
+    const bounds = row.getBoundingClientRect(), edge = last.getBoundingClientRect();
+    if (edge.right <= bounds.right + .05 && edge.left >= bounds.left - .05) break;
   }
+}
+
+// The painted composer can extend past its drop area. Follow its edges,
+// or use the already-inset above-composer rail when it is present.
+function alignToComposer(row) {
+  const placement = row.parentElement;
+  const scope = placement.parentElement;
+  let target;
+  const visible = el => el.getClientRects().length && el.getBoundingClientRect().height > 0 &&
+    !el.closest('[aria-hidden="true"],[inert]') && getComputedStyle(el).visibility !== 'hidden';
+  const find = selector => [...scope.querySelectorAll(selector)].find(visible);
+  const observer = new ResizeObserver(align);
+  function align() {
+    const rail = find('[data-composer-rail][data-composer-rail-placement="above"]');
+    const surface = find('[data-composer-surface-variant]');
+    const next = rail || surface;
+    // The input paints its fill on a nested layer. Read the resolved custom
+    // properties from its root, even when a separate rail supplies the width.
+    const style = surface && getComputedStyle(surface);
+    const fill = style?.getPropertyValue('--composer-layout-surface-fill').trim()
+      || style?.getPropertyValue('--composer-layout-surface-background').trim();
+    if (fill) placement.style.setProperty('--cu-fill', fill);
+    else placement.style.removeProperty('--cu-fill');
+    placement.style.setProperty('--cu-backdrop',
+      style?.getPropertyValue('--composer-layout-surface-backdrop-filter').trim() || 'none');
+    if (target !== next) {
+      if (target) observer.unobserve(target);
+      if (next) observer.observe(next);
+      target = next;
+    }
+    const bounds = placement.getBoundingClientRect();
+    const rect = target?.getBoundingClientRect() ?? bounds;
+    const zoom = placement.currentCSSZoom || bounds.width / placement.offsetWidth || 1;
+    placement.style.setProperty('--cu-left', (rect.left - bounds.left) / zoom + 'px');
+    placement.style.setProperty('--cu-right', (bounds.right - rect.right) / zoom + 'px');
+    if (rail) placement.style.setProperty('--cu-inset','0px');
+    else placement.style.removeProperty('--cu-inset');
+  }
+  const changes = new MutationObserver(records => {
+    if (records.some(record => !placement.contains(record.target))) align();
+  });
+  changes.observe(scope, {subtree:true, childList:true, attributes:true,
+    attributeFilter:['style','class','aria-hidden','inert','data-composer-rail-placement',
+      'data-theme','data-composer-surface-variant','data-thread-composer-backdrop']});
+  for (let parent = scope.parentElement; parent; parent = parent.parentElement) {
+    changes.observe(parent, {attributes:true,
+      attributeFilter:['style','class','data-theme','data-thread-composer-backdrop']});
+  }
+  const media = ['(prefers-color-scheme: dark)', '(prefers-reduced-transparency: reduce)']
+    .map(query => window.matchMedia(query));
+  for (const query of media) query.addEventListener('change', align);
+  observer.observe(placement);
+  align();
+  return () => {
+    changes.disconnect();
+    observer.disconnect();
+    for (const query of media) query.removeEventListener('change', align);
+  };
 }
 
 export function createBar(React) {
@@ -91,12 +161,14 @@ export function createBar(React) {
     const context = contextPercent(usage);
     React.useLayoutEffect(() => {
       const row = ref.current;
+      const unalign = alignToComposer(row);
       const resize = () => fit(row);
       const observer = new ResizeObserver(resize);
       observer.observe(row);
       document.fonts.addEventListener('loadingdone', resize);
       const timer = setInterval(() => tick(n => n + 1), 30000);
       return () => {
+        unalign();
         observer.disconnect();
         document.fonts.removeEventListener('loadingdone', resize);
         clearInterval(timer);
@@ -104,7 +176,8 @@ export function createBar(React) {
     }, []);
     React.useLayoutEffect(() => fit(ref.current),
       [week.left, week.long, hasHours, hours.left, hours.long, context, speed]);
-    return h('div', {ref, className:'cu-row', role:'group', 'aria-label':'Codex usage'},
+    return h('div', {className:'cu-placement'},
+      h('div', {ref, className:'cu-row', role:'group', 'aria-label':'Codex usage'},
       h('style', null, styles),
       quota('Weekly', 'Wk', week),
       hasHours ? quota('5-hour', '5h', hours)
@@ -113,6 +186,6 @@ export function createBar(React) {
         label('bolt','⚡'), h('span', null, speed == null ? '—' : '~' + speed),
         label('full','token/s'), label('short unit','tok/s'), label('tiny','t/s')),
       hasHours && h('span', {className:'context ' + quotaTone(context), title:'Context window used'},
-        label('full','Context'), label('short','Ctx'), h('span', {className:'figure'},percentText(context))));
+        label('full','Context'), label('short','Ctx'), h('span', {className:'figure'},percentText(context)))));
   };
 }

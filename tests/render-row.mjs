@@ -17,13 +17,55 @@ try {
       assert.equal(await row.locator(':scope > span').count(),3);
       assert.equal(await row.locator('.meter').last().evaluate(el => el.style.getPropertyValue('--left')), '33%');
     } else assert.match(await row.innerText(), /Weekly.*85%.*5-hour.*99%.*~89.*Context.*33%/s);
+    // Exercise native overhang, a non-default inset, and the already-inset rail.
+    await row.evaluate(async row => {
+      const scope = row.parentElement.parentElement;
+      const surface = scope.querySelector('[data-composer-surface-variant]');
+      const rail = document.createElement('div');
+      rail.dataset.composerRail = '';
+      rail.dataset.composerRailPlacement = 'above';
+      rail.style.cssText = 'height:20px;margin:0 18px 0 16px';
+      async function check(target, inset) {
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        const rect = target.getBoundingClientRect(), bounds = row.getBoundingClientRect();
+        if (Math.abs(bounds.left-rect.left-inset) > .2 || Math.abs(rect.right-bounds.right-inset) > .2)
+          throw Error('Composer inset mismatch');
+      }
+      scope.style.setProperty('--home-composer-inline-inset','11px');
+      surface.style.marginInline = '-24px';
+      await check(surface,11);
+      scope.append(rail);
+      await check(rail,0);
+      for (const theme of ['light','dark']) {
+        document.documentElement.dataset.theme = theme;
+        await check(rail,0);
+        const expected = theme === 'light' ? 'rgb(255, 255, 255)' : 'rgb(56, 56, 56)';
+        if (getComputedStyle(surface).backgroundColor !== expected ||
+            [...row.querySelectorAll(':scope > span')].some(pill => getComputedStyle(pill).backgroundColor !== expected))
+          throw Error('Composer fill mismatch in ' + theme);
+      }
+      surface.style.setProperty('--composer-layout-surface-fill','color-mix(in srgb, var(--input) 95%, transparent)');
+      surface.style.setProperty('--composer-layout-surface-backdrop-filter','blur(12px)');
+      await check(rail,0);
+      const pill = getComputedStyle(row.querySelector('.quota'));
+      if (pill.backgroundColor !== getComputedStyle(surface).backgroundColor || pill.backdropFilter !== 'blur(12px)')
+        throw Error('Translucent composer mismatch');
+      surface.style.removeProperty('--composer-layout-surface-fill');
+      surface.style.removeProperty('--composer-layout-surface-backdrop-filter');
+      rail.remove();
+      surface.style.removeProperty('margin-inline');
+      scope.style.removeProperty('--home-composer-inline-inset');
+      await check(surface,13);
+    });
     const sizes = await row.evaluate(async (row, weeklyOnly) => {
       const seen = new Set();
       const frame = () => new Promise(resolve => requestAnimationFrame(resolve));
       for (const font of [12,14,18,24]) {
         row.style.setProperty('--codex-chat-font-size',font+'px');
         for (let width=940; width>=160; width-=10) {
-          row.style.width = width+'px';
+          const scope = row.parentElement.parentElement;
+          scope.style.maxWidth = 'none';
+          scope.style.width = (width + 26)+'px';
           await frame();
           await frame();
           const size = Number(row.dataset.size);
@@ -43,6 +85,11 @@ try {
               [...row.querySelectorAll('.quota .figure')].some(el => !el.offsetWidth))
             throw Error(JSON.stringify({font,width,size,weeklyOnly,text:row.innerText}));
           const pills = [...row.querySelectorAll(':scope > span')].filter(el => el.offsetWidth);
+          const surface = scope.querySelector('[data-composer-surface-variant]').getBoundingClientRect();
+          const left = pills[0].getBoundingClientRect().left - surface.left;
+          const right = surface.right - pills.at(-1).getBoundingClientRect().right;
+          if (Math.abs(left-13) > 0.1 || Math.abs(right-13) > 0.1 || row.clientWidth !== width)
+            throw Error(JSON.stringify({width,left,right}));
           const gaps = [];
           for (const pill of pills) {
             const css = getComputedStyle(pill);

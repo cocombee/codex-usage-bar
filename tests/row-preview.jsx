@@ -16,6 +16,22 @@ observeMetric('local','thread/tokenUsage/updated',{
 
 if (new URLSearchParams(location.search).has('weekly-only')) delete entries[0].snapshot.primary;
 createRoot(document.querySelector('main')).render(
+  <>
+  <style>{`
+    body {background:#1e1e1e; --input:#383838; --color-surface-elevated-secondary:#313131}
+    [data-theme="light"] body {background:#f6f6f6; color:#171717; --input:#fff;
+      --color-border:#d6d6d6; --color-text-secondary:#555; --color-surface-elevated-secondary:#eee}
+    [data-composer-surface-variant] {
+      --composer-layout-surface-fill:var(--input);
+      background-color:var(--composer-layout-surface-fill);
+      backdrop-filter:var(--composer-layout-surface-backdrop-filter,none);
+    }
+  `}</style>
   <Row hostId="local" conversationId="demo" entries={entries}
        usage={{last:{totalTokens:33},modelContextWindow:100}} />
+  <div data-composer-surface-variant="default" style={{
+    marginTop:8, border:'1px solid var(--color-border,#414141)', borderRadius:24,
+    padding:'15px 18px', height:74, color:'#999'
+  }}>Ask Codex anything</div>
+  </>
 );

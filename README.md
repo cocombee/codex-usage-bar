@@ -10,7 +10,16 @@ A compact row of rounded pills above the Codex composer. On macOS the second pil
 
 ![Weekly, Context and token speed](assets/weekly-only.png)
 
+**Light theme**
+
+![Pills matching the light input background](assets/inset-light.png)
+
 ## How the pills fit
+
+The outer edges align with the controls above the input. When those controls are absent, the row uses the composer’s own side inset (13 px in the preview). The pills follow the input background and transparency as the theme changes.
+
+![Compact row aligned with the input](assets/compact.png)
+
 
 ![Seven widths, from full labels to two rings and percentages](assets/sizes.png)
 
