@@ -15,14 +15,14 @@ const styles = `
   border-radius:var(--radius-3xl,24px); padding:6px 8px; box-sizing:border-box;
 }
 .cu-row:not([data-size="0"]) {gap:5px}
-.cu-row:not([data-size="0"])>span {gap:5px; padding-inline:6px}
+.cu-row:not([data-size="0"])>span {gap:6px; padding-inline:6px}
 .cu-row .quota {flex:1 0 auto}
 .cu-row .muted {color:var(--color-text-secondary,currentColor)}
 .cu-row .warning {--tone:var(--color-chart-yellow,#c79719)}
 .cu-row .low {--tone:var(--color-chart-red,#e55757)}
 .cu-row .figure {color:var(--tone,currentColor);font-weight:inherit}
-.cu-row .meter {flex:1 0 2.2em; height:.4em; border-radius:1em;
-  background:color-mix(in srgb,currentColor 13%,transparent)}
+.cu-row .meter {flex:1 0 2.2em; height:5.6px; border-radius:99px; overflow:hidden;
+  background:color-mix(in srgb,currentColor 10%,transparent)}
 .cu-row .meter::before {content:"";display:block;width:var(--left);height:100%;
   border-radius:inherit;background:var(--tone,currentColor)}
 .cu-row :is(.short,.brief,.tiny) {display:none}
@@ -32,9 +32,10 @@ const styles = `
 .cu-row[data-size="2"] .brief {display:inline}
 .cu-row:is([data-size="3"],[data-size="4"],[data-size="5"],[data-size="6"]) .meter {
   flex:none; width:1em; height:1em; background:conic-gradient(var(--tone,currentColor) var(--left),
-  color-mix(in srgb,currentColor 13%,transparent) 0); mask:radial-gradient(transparent 43%,black 48%)}
+  color-mix(in srgb,currentColor 10%,transparent) 0); mask:radial-gradient(transparent 43%,black 48%)}
+.cu-row:is([data-size="3"],[data-size="4"],[data-size="5"],[data-size="6"]) .meter::before {content:none}
 .cu-row[data-size="6"] {font-size:min(var(--codex-chat-font-size,14px),12px);gap:3px}
-.cu-row[data-size="6"]>span {gap:3px; padding-inline:4px}
+.cu-row[data-size="6"]>span {gap:3px; padding-inline:3px}
 .cu-row[data-size="3"] .tiny {display:inline}
 .cu-row[data-size="3"] .unit, .cu-row:is([data-size="4"],[data-size="5"],[data-size="6"]) .speed,
 .cu-row:is([data-size="5"],[data-size="6"]) .context,.cu-row[data-size="6"] .short {display:none}
@@ -52,10 +53,15 @@ export function quotaReading(window, now) {
   return {left, brief, long, tone:quotaTone(used)};
 }
 
+// Claude's desktop size bands, in logical pixels. Fall back earlier when
+// Codex's pill padding, font or countdown text needs more space.
+const minWidths = [642, 543, 459, 410, 0, 0, 0];
 function fit(row) {
-  for (let size = 0; size <= 6; size++) {
+  const width = row.clientWidth;
+  for (let size = 0; size < minWidths.length; size++) {
+    if (width < minWidths[size]) continue;
     row.dataset.size = size;
-    if (row.scrollWidth <= row.clientWidth) break;
+    if (row.scrollWidth <= width) break;
   }
 }
 

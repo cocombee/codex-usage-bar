@@ -17,7 +17,7 @@ try {
       assert.equal(await row.locator(':scope > span').count(),3);
       assert.equal(await row.locator('.meter').last().evaluate(el => el.style.getPropertyValue('--left')), '33%');
     } else assert.match(await row.innerText(), /Weekly.*85%.*5-hour.*99%.*~89.*Context.*33%/s);
-    const sizes = await row.evaluate(async row => {
+    const sizes = await row.evaluate(async (row, weeklyOnly) => {
       const seen = new Set();
       const frame = () => new Promise(resolve => requestAnimationFrame(resolve));
       for (const font of [12,14,18,24]) {
@@ -26,6 +26,42 @@ try {
           row.style.width = width+'px';
           await frame();
           await frame();
+          const size = Number(row.dataset.size);
+          const visible = selector => !!row.querySelector(selector)?.offsetWidth;
+          const units = ['token/s','tok/s','tok/s','t/s'];
+          const speed = row.querySelector('.speed');
+          if (width < [642,543,459,410,0,0,0][size] ||
+              visible('.quota .full') !== (size === 0) ||
+              visible('.quota .short') !== (size > 0 && size < 6) ||
+              visible('.long') !== (size < 2) || visible('.brief') !== (size === 2) ||
+              visible('.speed') !== (size < 4) ||
+              (size < 4 && !speed.innerText.endsWith(units[size])) ||
+              visible('.context') !== (!weeklyOnly && size < 5) ||
+              row.querySelectorAll('.quota .figure').length !== 2 ||
+              [...row.querySelectorAll('.quota .figure')].some(el => !el.offsetWidth))
+            throw Error(JSON.stringify({font,width,size,weeklyOnly,text:row.innerText}));
+          const side = size === 0 ? '8px' : size === 6 ? '3px' : '6px';
+          const pills = [...row.querySelectorAll(':scope > span')].filter(el => el.offsetWidth);
+          for (const pill of pills) {
+            const css = getComputedStyle(pill);
+            const corners = ['TopLeft','TopRight','BottomLeft','BottomRight'];
+            if (css.paddingTop !== '6px' || css.paddingBottom !== '6px' ||
+                css.paddingLeft !== side || css.paddingRight !== side ||
+                corners.some(corner => css['border'+corner+'Radius'] !== '24px') ||
+                Math.abs(pill.getBoundingClientRect().height - parseFloat(css.lineHeight) - 14) > 0.1)
+              throw Error(JSON.stringify({font,width,size,padding:css.padding,height:css.height}));
+          }
+          for (const meter of row.querySelectorAll('.meter')) {
+            const rect = meter.getBoundingClientRect();
+            const fill = getComputedStyle(meter, '::before');
+            if (size < 3) {
+              if (Math.abs(rect.height-5.6) > 0.02 || fill.borderRadius !== '99px' ||
+                  Math.abs(parseFloat(fill.height)-rect.height) > 0.02)
+                throw Error('Track thickness or end rounding changed');
+            } else if (rect.height !== rect.width || fill.content !== 'none') {
+              throw Error('Ring must be circular with no horizontal fill');
+            }
+          }
           const [a,b] = [...row.querySelectorAll('.meter')].map(el => el.getBoundingClientRect().width);
           if (Math.abs(a-b)>1 || row.scrollWidth>width) {
             throw Error(JSON.stringify({font,width,a,b,fit:row.dataset.size,scroll:row.scrollWidth}));
@@ -34,7 +70,7 @@ try {
         }
       }
       return [...seen].sort();
-    });
+    }, weeklyOnly);
     if (!weeklyOnly) assert.deepEqual(sizes,['0','1','2','3','4','5','6']);
     console.log(url.search, '316 widths and font combinations passed');
   }

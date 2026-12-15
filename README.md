@@ -10,7 +10,13 @@ A compact row of rounded pills above the Codex composer. On macOS the second pil
 
 ![Weekly, Context and token speed](assets/weekly-only.png)
 
-Both previews use sample readings.
+## How the pills fit
+
+![Seven widths, from full labels to two rings and percentages](assets/sizes.png)
+
+The macOS row follows the [Claude Usage Bar](https://github.com/cocombee/claude-usage-bar) order. Labels shorten first, countdowns shorten next, then rings replace tracks and countdowns disappear. Speed drops away before trailing Context. The last step hides the two remaining labels. Both percentages always stay visible, including Context when it occupies the second pill.
+
+Full-size pills have 6 px vertical and 8 px horizontal padding. Side padding decreases to 6 px and finally 3 px. Horizontal tracks stay 5.6 px thick across font sizes. All previews use sample readings.
 
 [macOS setup](#macos) · [Windows preview](#windows-preview) · [Documentation](#documentation) · [Contributing](CONTRIBUTING.md)
 
