@@ -16,7 +16,7 @@ A compact row of rounded pills above the Codex composer. On macOS the second pil
 
 ## How the pills fit
 
-The outer edges align with the controls above the input. When those controls are absent, the row uses the composer’s own side inset (13 px in the preview). The pills follow the input background and transparency as the theme changes.
+The row sits 8 px above the “This computer” controls and aligns with their outer edges. During a persistent turn, the native Working or Sleeping timer takes the first pill. It leaves no empty space when the turn ends. At narrow widths it shows the time with the infinity icon, then the icon alone. Hover for the full status. When those controls are absent, the row uses the composer’s own side inset (13 px in the preview). The pills follow the input background and transparency as the theme changes.
 
 ![Compact row aligned with the input](assets/compact.png)
 
@@ -25,7 +25,7 @@ The outer edges align with the controls above the input. When those controls are
 
 The macOS row follows the [Claude Usage Bar](https://github.com/cocombee/claude-usage-bar) order. Labels shorten first, countdowns shorten next, then countdowns disappear. Speed drops away while both tracks stay visible. Only the last two sizes use rings. The first drops trailing Context and the last hides the two remaining labels. Both percentages always stay visible, including Context when it occupies the second pill.
 
-The two tracks share spare space equally, with matching gaps between readings. Every pill keeps 6 px of padding above and below and 12 px on both sides at all seven sizes. Horizontal tracks stay 3 px thick across font sizes. Compact rings measure 13 px across with a 2 px stroke. All previews use sample readings.
+The two tracks share spare space equally, with matching gaps between readings. Pills stay 8 px apart. At the smallest widths the remaining readings can share a single pill. Every pill keeps 6 px of padding above and below and 12 px on both sides at all seven sizes. Horizontal tracks stay 3 px thick across font sizes. Compact rings measure 13 px across with a 2 px stroke. All previews use sample readings.
 
 [macOS setup](#macos) · [Windows preview](#windows-preview) · [Documentation](#documentation) · [Contributing](CONTRIBUTING.md)
 

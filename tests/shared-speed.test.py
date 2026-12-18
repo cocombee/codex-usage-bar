@@ -17,7 +17,7 @@ class RendererFixture:
     def __init__(self, adapter):
         if adapter is mod:
             self.files = {
-                mod.PRIMARY: 'function c_(e){(r3.K,{...y,children:[l,C,h,g,f,k.pausedQueueDialog,v,b]})}',
+                mod.PRIMARY: 'function c_(e){(cb.Z,{children:[b,w,x,y,I,C,z.turnStatus,K,A]})}',
                 mod.SHARED: ('onNotification(e,t,n=null,r,i=Date.now()){'
                              'listener:({params:e},t)=>{o&&$()&&H.delta(e.threadId,e.turnId,e.itemId,e.delta,t)}'),
             }
@@ -92,6 +92,12 @@ assert.deepEqual(bar.props.entries[0].snapshot.secondary,weekly);
 assert.equal(bar.props.usage.last.totalTokens,29);
 ''', encoding='utf-8')
                 subprocess.run(['node', str(script)], check=True, timeout=15)
+
+    def test_macos_timer_shares_usage_row_before_rail_and_input(self):
+        bundle = mod.patch_sources(RendererFixture(mod))[mod.PRIMARY].decode()
+        self.assertIn('z.turnStatus?.type===c7?null:z.turnStatus,'
+                      '(0,o.jsx)(__cuHost,{conversationId:M.conversationId,hostId:M.hostId,'
+                      'timer:z.turnStatus?.type===c7?z.turnStatus:null}),K,A]', bundle)
 
     def test_macos_listener_forwards_only_size_and_preserves_native_delta(self):
         bundle = mod.patch_sources(RendererFixture(mod))[mod.SHARED].decode()

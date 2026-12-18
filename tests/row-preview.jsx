@@ -16,13 +16,20 @@ observeMetric('local','thread/tokenUsage/updated',{
 
 if (new URLSearchParams(location.search).has('weekly-only')) delete entries[0].snapshot.primary;
 function PreviewRow() {
+  const [status, setStatus] = React.useState(null);
+  window.setTimer = setStatus;
+  const timer = status && <div role="timer" style={{userSelect:'none'}}>
+    <div><div><div><span aria-hidden="true" style={{width:16,height:16}}>∞</span>
+      {status + ' '}<span className="tabular-nums">12m 34s</span>
+    </div></div></div>
+  </div>;
   const [snapshot, setSnapshot] = React.useState({active:false, turnId:'previous'});
   if (new URLSearchParams(location.search).has('snapshots')) {
     window.updateSnapshot = setSnapshot;
     window.streamSize = (bytes, time) => observeStreamSize('local','snapshot','a','message',bytes,time);
     return <Row hostId="local" conversationId="snapshot" entries={entries} {...snapshot}/>;
   }
-  return <Row hostId="local" conversationId="demo" entries={entries}
+  return <Row hostId="local" conversationId="demo" timer={timer} entries={entries}
               usage={{last:{totalTokens:33},modelContextWindow:100}} />;
 }
 createRoot(document.querySelector('main')).render(
@@ -39,7 +46,7 @@ createRoot(document.querySelector('main')).render(
   `}</style>
   <PreviewRow />
   <div data-composer-surface-variant="default" style={{
-    marginTop:8, border:'1px solid var(--color-border,#414141)', borderRadius:24,
+    border:'1px solid var(--color-border,#414141)', borderRadius:24,
     padding:'15px 18px', height:74, color:'#999'
   }}>Ask Codex anything</div>
   </>

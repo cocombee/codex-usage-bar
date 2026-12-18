@@ -57,6 +57,43 @@ try {
       scope.style.removeProperty('--home-composer-inline-inset');
       await check(surface,13);
     });
+    // The timer is conditional. Its native wrapper may change while mounted.
+    for (const status of ['Working','Sleeping',null]) {
+      await page.evaluate(value => window.setTimer(value), status);
+      await row.evaluate(async (row,status) => {
+        const scope = row.parentElement.parentElement;
+        const rail = document.createElement('div');
+        rail.dataset.composerRail = '';
+        rail.dataset.composerRailPlacement = 'above';
+        rail.style.cssText = 'height:40px;margin-inline:13px';
+        row.parentElement.after(rail);
+        const frame = () => new Promise(resolve => requestAnimationFrame(resolve));
+        for (const width of [800,690,590,460,350,282,260,216,212,211,180,160,800]) {
+          scope.style.width = (width+26)+'px';
+          scope.style.maxWidth = 'none';
+          await frame(); await frame();
+          const timer = row.querySelector('[role=timer]');
+          if (!!timer !== !!status || (timer && !timer.title.includes(status)))
+            throw Error('Unexpected persistent status');
+          const bounds = row.getBoundingClientRect();
+          if (Math.abs(rail.getBoundingClientRect().top-bounds.bottom-8)>.1 ||
+              Math.abs(bounds.width-width)>.1 || row.scrollWidth>row.clientWidth)
+            throw Error(JSON.stringify({width,status,bounds,scroll:row.scrollWidth}));
+          const pills = row.hasAttribute('data-grouped') ? [row] :
+            [...row.children].filter(el=>el.offsetWidth);
+          for (const [i,pill] of pills.entries()) {
+            const style = getComputedStyle(pill);
+            if (style.padding !== '6px 12px' || (i && Math.abs(pill.getBoundingClientRect().left -
+                pills[i-1].getBoundingClientRect().right - 8)>.1))
+              throw Error('Pill spacing changed at '+width);
+          }
+          if (timer && width===216 && pills.length!==3) throw Error('Expected three pills');
+          if (timer && width===160 && pills.length!==1) throw Error('Expected shared pill');
+        }
+        rail.remove();
+        scope.style.width = scope.style.maxWidth = '';
+      }, status);
+    }
     const sizes = await row.evaluate(async (row, weeklyOnly) => {
       const seen = new Set();
       const frame = () => new Promise(resolve => requestAnimationFrame(resolve));

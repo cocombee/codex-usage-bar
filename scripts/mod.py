@@ -167,13 +167,13 @@ def patch_sources(archive):
     shared = ('import{observeMetric as __cuObserve,observeStreamSize as __cuStream}'
               'from"../codex-usage-speed.mjs";\nconst __cuEncoder=new TextEncoder();\n' + shared)
 
-    # Keep inside ComposerContent's Rspack factory. The workspace memo already
-    # depends on y (drop area with conversationId and hostId). Subscribe in a
-    # separate child so account and context changes bypass that memo.
+    # Keep inside ComposerContent's Rspack factory. The stack memo tracks
+    # A (workspace, including drop area M) and z.turnStatus. Only c7 is the
+    # persistent timer. Surveys stay in their original slot above the row.
     anchor = 'function c_(e){'
     primary = unique_replace(primary, anchor, '''
 let __cuBar;
-function __cuHost({conversationId,hostId}){
+function __cuHost({conversationId,hostId,timer}){
   const limits=L.y(tc.Q);
   const usage=L._(C.$v,conversationId);
   const threadHost=L._(C.u,conversationId)??hostId;
@@ -181,12 +181,14 @@ function __cuHost({conversationId,hostId}){
   const turnId=L._(C.jE,conversationId);
   const entries=oZ.m(limits).filter(entry=>entry.limitName==null);
   __cuBar??=__cuCreateBar(p);
-  return o.jsx(__cuBar,{conversationId,hostId:threadHost,usage,entries,active,turnId});
+  return o.jsx(__cuBar,{conversationId,hostId:threadHost,usage,entries,active,turnId,timer});
 }
 ''' + anchor, 'macOS composer factory')
-    anchor = '(r3.K,{...y,children:[l,C,h,g,f,k.pausedQueueDialog,v,b]})'
-    primary = unique_replace(primary, anchor, anchor.replace('[l,C,h,',
-        '[l,C,(0,o.jsx)(__cuHost,{conversationId:y.conversationId,hostId:y.hostId}),h,'),
+    anchor = '(cb.Z,{children:[b,w,x,y,I,C,z.turnStatus,K,A]})'
+    primary = unique_replace(primary, anchor, anchor.replace('z.turnStatus,K,A',
+        'z.turnStatus?.type===c7?null:z.turnStatus,'
+        '(0,o.jsx)(__cuHost,{conversationId:M.conversationId,hostId:M.hostId,'
+        'timer:z.turnStatus?.type===c7?z.turnStatus:null}),K,A'),
         'macOS composer placement')
     primary = 'import{createBar as __cuCreateBar}from"../codex-usage-row.mjs";\n' + primary
     modules = {}

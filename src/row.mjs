@@ -3,7 +3,7 @@ import {createSnapshotSpeed, readSpeed, subscribeEarlySpeed, subscribeSpeed} fro
 
 const styles = `
 .cu-placement {
-  width:100%; min-width:0; --cu-inset:var(--home-composer-inline-inset,13px);
+  width:100%; min-width:0; padding-bottom:8px; --cu-inset:var(--home-composer-inline-inset,13px);
 }
 .cu-row {
   margin-left:calc(var(--cu-left,0px) + var(--cu-inset));
@@ -13,15 +13,31 @@ const styles = `
   font-size:var(--codex-chat-font-size,14px); line-height:1.2;
   font-variant-numeric:tabular-nums; color:var(--color-text,inherit);
 }
-.cu-row>span {
+.cu-row>span, .cu-row>[role="timer"] {
   display:flex; align-items:center; justify-content:space-between; gap:8px; flex:none;
   background-color:var(--cu-fill,var(--color-background-composer-surface,var(--color-surface-elevated-secondary,Canvas)));
   backdrop-filter:var(--cu-backdrop,none);
   border:1px solid color-mix(in oklab,var(--color-border,#444) 80%,transparent);
   border-radius:var(--radius-3xl,24px); padding:6px 12px; box-sizing:border-box;
 }
-.cu-row:not([data-size="0"]) {gap:5px}
-.cu-row:not([data-size="0"])>span {gap:6px}
+/* Flatten only the native timer's centering, motion and pill wrappers.
+   Its icon, localized text and live countdown still belong to Codex. */
+.cu-row>[role="timer"] {font-size:12px;line-height:inherit}
+.cu-row>[role="timer"] div {display:contents}
+.cu-row[data-timer="time"]>[role="timer"] {font-size:0;gap:0}
+.cu-row[data-timer="time"]>[role="timer"] [aria-hidden="true"] {margin-inline-end:8px}
+.cu-row[data-timer="time"]>[role="timer"] .tabular-nums {font-size:12px}
+.cu-row[data-timer="icon"]>[role="timer"] {font-size:0;gap:0}
+.cu-row[data-timer="icon"]>[role="timer"] .tabular-nums {display:none}
+.cu-row[data-grouped] {
+  background:var(--cu-fill,var(--color-surface-elevated-secondary,Canvas));
+  backdrop-filter:var(--cu-backdrop,none);border-radius:24px;
+  border:1px solid color-mix(in oklab,var(--color-border,#444) 80%,transparent);
+  padding:6px 12px;font-size:11px;
+}
+.cu-row[data-grouped]>:is(span,[role="timer"]) {
+  background:none;backdrop-filter:none;border:0;padding:0;justify-content:center;
+}
 .cu-row .quota {flex:1 0 auto}
 .cu-row .muted {color:var(--color-text-secondary,currentColor)}
 .cu-row .warning {--tone:var(--color-chart-yellow,#c79719)}
@@ -40,8 +56,8 @@ const styles = `
   flex:none; width:13px; height:13px; background:conic-gradient(var(--tone,currentColor) var(--left),
   color-mix(in srgb,currentColor 10%,transparent) 0); mask:radial-gradient(circle,transparent 4.25px,black 4.75px)}
 .cu-row:is([data-size="5"],[data-size="6"]) .meter::before {content:none}
-.cu-row[data-size="6"] {font-size:min(var(--codex-chat-font-size,14px),12px);gap:3px}
-.cu-row[data-size="6"]>span {gap:3px}
+.cu-row[data-size="6"] {font-size:min(var(--codex-chat-font-size,14px),12px);line-height:16.8px}
+
 .cu-row[data-size="3"] .tiny {display:inline}
 .cu-row[data-size="3"] .unit, .cu-row:is([data-size="4"],[data-size="5"],[data-size="6"]) .speed,
 .cu-row:is([data-size="5"],[data-size="6"]) .context,.cu-row[data-size="6"] .short {display:none}
@@ -63,9 +79,17 @@ export function quotaReading(window, now) {
 // Codex's pill padding, font or countdown text needs more space.
 const minWidths = [642, 543, 459, 410, 0, 0, 0];
 function fit(row) {
+  row.removeAttribute('data-grouped');
   const width = row.clientWidth;
+  const timer = row.querySelector(':scope > [role="timer"]');
+  if (timer) {
+    timer.title = timer.textContent;
+    timer.setAttribute('aria-label', timer.textContent);
+  }
+  row.dataset.timer = width < 282 ? 'icon' : width < 390 ? 'time' : 'full';
+  const available = width - (timer ? timer.offsetWidth + 8 : 0);
   for (let size = 0; size < minWidths.length; size++) {
-    if (width < minWidths[size]) continue;
+    if (minWidths[size] && available < minWidths[size]) continue;
     // Without trailing Context, S and XS have the same two readings.
     // Prefer S's tracks until they no longer fit, then switch both to rings.
     row.dataset.size = size;
@@ -73,10 +97,13 @@ function fit(row) {
     // scrollWidth rounds to whole pixels. Check the painted edge too so
     // a fractional overflow cannot eat into either composer inset.
     const last = [...row.children].reverse().find(el => el.offsetWidth);
-    if (!last) break;
+    if (!last) return;
     const bounds = row.getBoundingClientRect(), edge = last.getBoundingClientRect();
-    if (edge.right <= bounds.right + .05 && edge.left >= bounds.left - .05) break;
+    if (edge.right <= bounds.right + .05 && edge.left >= bounds.left - .05 &&
+        !(timer && width < 212 && size === 6)) return;
   }
+  // Preserve padding even when three separate pill outlines cannot fit.
+  row.setAttribute('data-grouped', '');
 }
 
 // The painted composer can extend past its drop area. Follow its edges,
@@ -149,7 +176,7 @@ export function createBar(React) {
       h('span', {className:'meter', style:{'--left':(percent ?? 0) + '%'}, 'aria-hidden':true}),
       h('span', {className:'figure'}, percentText(percent)), isContext ? null : label('long', long), isContext ? null : label('brief', brief));
   }
-  return function UsageRow({hostId, conversationId, usage, entries, active, turnId}) {
+  return function UsageRow({hostId, conversationId, usage, entries, active, turnId, timer}) {
     const ref = React.useRef(null);
     const [, tick] = React.useState(0);
     const subscribe = React.useCallback(fn => subscribeSpeed(hostId, conversationId, fn), [hostId, conversationId]);
@@ -182,20 +209,24 @@ export function createBar(React) {
       const resize = () => fit(row);
       const observer = new ResizeObserver(resize);
       observer.observe(row);
+      // Native timer text updates independently of the usage subscriptions.
+      const changes = new MutationObserver(resize);
+      changes.observe(row, {childList:true, characterData:true, subtree:true});
       document.fonts.addEventListener('loadingdone', resize);
-      const timer = setInterval(() => tick(n => n + 1), 30000);
+      const interval = setInterval(() => tick(n => n + 1), 30000);
       return () => {
+        changes.disconnect();
         unalign();
         observer.disconnect();
         document.fonts.removeEventListener('loadingdone', resize);
-        clearInterval(timer);
+        clearInterval(interval);
       };
     }, []);
     React.useLayoutEffect(() => fit(ref.current),
-      [week.left, week.long, hasHours, hours.left, hours.long, context, speed]);
+      [week.left, week.long, hasHours, hours.left, hours.long, context, speed, timer]);
     return h('div', {className:'cu-placement'},
       h('div', {ref, className:'cu-row', role:'group', 'aria-label':'Codex usage'},
-      h('style', null, styles),
+      h('style', null, styles), timer,
       quota('Weekly', 'Wk', week),
       hasHours ? quota('5-hour', '5h', hours)
         : quota('Context', 'Ctx', {left:context, tone:quotaTone(context)}, true),
